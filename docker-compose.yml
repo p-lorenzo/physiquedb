@@ -1,0 +1,50 @@
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: physiquedb-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: physiquedb
+      POSTGRES_PASSWORD: physiquedb_dev_password
+      POSTGRES_DB: physiquedb_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U physiquedb -d physiquedb_dev"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - physiquedb-net
+
+  # ── Future services ──────────────────────────────────────
+  # backend:
+  #   build: ./backend
+  #   depends_on:
+  #     db:
+  #       condition: service_healthy
+  #   ports:
+  #     - "8000:8000"
+  #   environment:
+  #     DATABASE_URL: postgresql+asyncpg://physiquedb:physiquedb_dev_password@db:5432/physiquedb_dev
+  #   networks:
+  #     - physiquedb-net
+
+  # frontend:
+  #   build: ./frontend
+  #   depends_on:
+  #     - backend
+  #   ports:
+  #     - "5173:5173"
+  #   networks:
+  #     - physiquedb-net
+
+volumes:
+  pgdata:
+    driver: local
+
+networks:
+  physiquedb-net:
+    driver: bridge
