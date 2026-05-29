@@ -1,0 +1,159 @@
+"""
+PhysiqueDB — Authentication Router & Dependencies
+
+Handles user registration, login, and authenticated route dependencies.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from pydantic import BaseModel, EmailStr, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.adapters.database import get_db_session
+from app.adapters.db_models import DBUser
+from app.core.security import (
+    create_access_token,
+    decode_access_token,
+    get_password_hash,
+    verify_password,
+)
+
+router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/auth/login")
+
+
+# ── Schemas ─────────────────────────────────────────────
+
+class UserRegisterRequest(BaseModel):
+    """Payload to register a new lightweight user (SSO-ready)."""
+    email: EmailStr
+    password: str = Field(..., min_length=8, description="Password (min 8 chars)")
+
+
+class UserResponse(BaseModel):
+    """User profile data returned to client."""
+    id: UUID
+    email: str
+
+    class Config:
+        from_attributes = True
+
+
+class TokenResponse(BaseModel):
+    """Response returned upon successful authentication."""
+    access_token: str
+    token_type: str = "bearer"
+    user: UserResponse
+
+
+# ── Dependencies ────────────────────────────────────────
+
+async def get_current_user(
+    token: Annotated[str, Depends(oauth2_scheme)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> DBUser:
+    """
+    Dependency that decodes the incoming JWT token and resolves
+    the authenticated DBUser. Throws 401 if invalid.
+    """
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Token di autenticazione non valido o scaduto.",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+    payload = decode_access_token(token)
+    if payload is None:
+        raise credentials_exception
+
+    email: str | None = payload.get("sub")
+    if email is None:
+        raise credentials_exception
+
+    # Query the user in the database
+    result = await db.execute(select(DBUser).where(DBUser.email == email))
+    db_user = result.scalar_one_or_none()
+
+    if db_user is None:
+        raise credentials_exception
+
+    return db_user
+
+
+# ── Endpoints ───────────────────────────────────────────
+
+@router.post("/register", response_model=UserResponse, status_code=201)
+async def register(
+    payload: UserRegisterRequest,
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> DBUser:
+    """
+    Register a new user account with secure password hashing.
+    Minimal profile (email+password).
+    """
+    # Check if user already exists
+    existing_user = await db.execute(select(DBUser).where(DBUser.email == payload.email))
+    if existing_user.scalar_one_or_none():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Un utente con questa email esiste già.",
+        )
+
+    # Hash the password and create DB record
+    hashed_pwd = get_password_hash(payload.password)
+    db_user = DBUser(
+        email=payload.email,
+        hashed_password=hashed_pwd,
+    )
+
+    db.add(db_user)
+    await db.flush()  # Populates id and timestamps
+
+    return db_user
+
+
+@router.post("/login", response_model=TokenResponse)
+async def login(
+    form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> dict:
+    """
+    Authenticate user via credentials and return JWT Access Token.
+    Compatible with Swagger/OAuth2 standard password flows.
+    """
+    # Find user
+    result = await db.execute(select(DBUser).where(DBUser.email == form_data.username))
+    db_user = result.scalar_one_or_none()
+
+    if not db_user or not db_user.hashed_password or not verify_password(form_data.password, db_user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Credenziali non valide.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # Generate JWT
+    access_token = create_access_token(data={"sub": db_user.email})
+
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": db_user,
+    }
+
+
+@router.get("/me", response_model=UserResponse)
+async def get_my_profile(
+    current_user: Annotated[DBUser, Depends(get_current_user)]
+) -> DBUser:
+    """
+    Get the authenticated user's profile.
+    """
+    return current_user

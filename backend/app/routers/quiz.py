@@ -24,6 +24,8 @@ class QuizSessionRequest(BaseModel):
     gender: Gender
     muscle_tier: MuscleTier
     age: int = Field(..., ge=13, le=120, description="User age in years")
+    height: float = Field(..., ge=100.0, le=250.0, description="Height in centimeters")
+    weight: float = Field(..., ge=30.0, le=300.0, description="Weight in kilograms")
 
 
 class QuizSessionResponse(BaseModel):

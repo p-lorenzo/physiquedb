@@ -1,0 +1,43 @@
+import pytest
+import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.pool import NullPool
+
+from app.main import app
+from app.adapters.database import DATABASE_URL, get_db_session
+
+# Motore del DB di test senza pooling per evitare "Future attached to different loop"
+test_engine = create_async_engine(DATABASE_URL, poolclass=NullPool)
+
+@pytest_asyncio.fixture(scope="function")
+async def db_session():
+    """
+    Fornisce una sessione database all'interno di una transazione, con rollback automatico
+    a fine test, in modo da isolare i test senza sporcare il database.
+    """
+    async with test_engine.connect() as conn:
+        transaction = await conn.begin()
+        async_session = AsyncSession(conn, expire_on_commit=False, autoflush=False)
+        
+        yield async_session
+        
+        await async_session.close()
+        await transaction.rollback()
+
+
+@pytest_asyncio.fixture(scope="function")
+async def async_client(db_session: AsyncSession):
+    """
+    Client HTTP asincrono che effettua l'override di `get_db_session` per usare la sessione isolata.
+    """
+    def override_get_db_session():
+        yield db_session
+
+    app.dependency_overrides[get_db_session] = override_get_db_session
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client
+
+    app.dependency_overrides.clear()

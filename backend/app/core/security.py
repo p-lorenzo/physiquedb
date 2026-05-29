@@ -1,0 +1,63 @@
+"""
+PhysiqueDB — Security & Authentication core
+
+Provides password hashing (bcrypt) and JWT signing/verification.
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import datetime, timedelta
+from typing import Any
+
+from jose import JWTError, jwt
+from passlib.context import CryptContext
+
+# ── Configuration ───────────────────────────────────────
+# In production, these MUST be loaded securely via environment variables
+SECRET_KEY = os.getenv("JWT_SECRET_KEY", "super_secret_physiquedb_development_key_change_me")
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 days for a seamless UX in the MVP
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+
+# ── Password Hashing ────────────────────────────────────
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    """Check if the plain password matches the hashed version."""
+    return pwd_context.verify(plain_password, hashed_password)
+
+
+def get_password_hash(password: str) -> str:
+    """Generate a secure bcrypt hash of a plain-text password."""
+    return pwd_context.hash(password)
+
+
+# ── JWT Utility Functions ───────────────────────────────
+
+def create_access_token(data: dict[str, Any], expires_delta: timedelta | None = None) -> str:
+    """
+    Generate a signed JWT token containing user details.
+    """
+    to_encode = data.copy()
+    if expires_delta:
+        expire = datetime.utcnow() + expires_delta
+    else:
+        expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+        
+    to_encode.update({"exp": expire})
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
+
+
+def decode_access_token(token: str) -> dict[str, Any] | None:
+    """
+    Decode and validate a JWT access token.
+    Returns the token payload if valid, or None if invalid/expired.
+    """
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        return payload
+    except JWTError:
+        return None
