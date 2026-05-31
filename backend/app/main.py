@@ -51,8 +51,8 @@ logger.info("CORS: Allowed origins are: %s", origins)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
-    # Permette anche i sottodomini di preview di Cloudflare Pages
-    allow_origin_regex=r"https://.*\.physiquedb\.pages\.dev",
+    # Permette sia il dominio principale che i sottodomini di Cloudflare Pages
+    allow_origin_regex=r"https://([a-z0-9-]+\.)?physiquedb\.pages\.dev",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
