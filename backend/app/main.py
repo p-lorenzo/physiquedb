@@ -4,6 +4,7 @@ PhysiqueDB — FastAPI Application Entrypoint
 Configures the ASGI application, middleware, and API routers.
 """
 
+import logging
 import os
 from contextlib import asynccontextmanager
 
@@ -12,6 +13,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.adapters.database import Base, engine
 from app.routers import auth, quiz
+
+# ── Logging Setup ──────────────────────────────────────
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -41,13 +46,13 @@ app = FastAPI(
 allowed_origins_raw = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173")
 origins = [origin.strip() for origin in allowed_origins_raw.split(",")]
 
-# Nota: se allow_credentials=True, origins non può essere ["*"]
-# Se l'utente mette "*", i browser bloccheranno comunque le chiamate se ci sono cookies/auth headers
-print(f"CORS: Allowed origins are: {origins}")
+logger.info("CORS: Allowed origins are: %s", origins)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
+    # Permette anche i sottodomini di preview di Cloudflare Pages
+    allow_origin_regex=r"https://.*\.physiquedb\.pages\.dev",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
