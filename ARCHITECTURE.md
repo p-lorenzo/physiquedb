@@ -6,7 +6,7 @@
 
 Il dominio si articola in due macro-sezioni interconnesse:
 1. **Body Fat Estimate Wizard (Il Quiz Adattivo):** Un flusso interattivo guidato da un algoritmo di ricerca dicotomica/adattiva. L'utente risponde a una sequenza calibrata di comparazioni visive ("Il mio corpo ha una percentuale di grasso maggiore o minore di questa foto?"). Filtrando il pool di immagini per genere, livello di massa muscolare, altezza ed età, il sistema converge rapidamente su una stima accurata della BF% dell'utente in ~10 passaggi.
-2. **Image DB & Crowdsourced Voting:** Un database relazionale strutturato in cui gli utenti caricano i propri fisici associando i parametri antropometrici e una stima iniziale. La community agisce da organo di validazione attraverso una revisione "peer-to-peer", votando la BF% percepita di ogni foto. I voti vengono aggregati matematicamente escludendo gli outlier per stabilire il valore reale e definitivo dell'immagine.
+2. **Image DB & Crowdsourced Voting:** Un database relazionale strutturato in cui gli utenti caricano i propri fisici associando i parametri antropometrici e una stima iniziale. La community agisce da organo di validazione attraverso una revisione "peer-to-peer", fornendo stime sulla BF% percepita di ogni foto. Queste stime vengono salvate come entità `BfEstimate` con sorgente `COMMUNITY_VOTE`. I valori vengono poi aggregati matematicamente escludendo gli outlier per stabilire il valore reale e definitivo dell'immagine.
 
 ---
 
@@ -60,9 +60,9 @@ Ricerca binaria all'interno del sottoinsime di immagini omogenee:
 4. "Sono più grasso" -> restringe il range inferiore
 5. Ripete per N iterazioni fino alla convergenza
 
-### B. Pulizia degli Outlier nei Voti (Trimmed Mean)
-Per evitare voti malevoli/spam:
+### B. Pulizia degli Outlier nelle Stime (Trimmed Mean)
+Per evitare stime malevole/spam:
 
-1. Ordina i voti in ordine crescente.
+1. Ordina le stime in ordine crescente.
 2. Applica un troncamento simmetrico del p% (es. 10% superiori e 10% inferiori eliminati)
 3. Calcola la media aritmetica sui restanti elementi centrali.

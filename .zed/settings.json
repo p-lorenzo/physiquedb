@@ -1,0 +1,26 @@
+{
+  "lsp": {
+    "basedpyright": {
+      "settings": {
+        "basedpyright": {
+          "analysis": {
+            "extraPaths": [
+              "backend",
+              "backend/.venv/lib/python3.14/site-packages",
+            ],
+          },
+        },
+        "python": {
+          "pythonPath": "backend/.venv/bin/python",
+        },
+      },
+    },
+    "pyright": {
+      "settings": {
+        "python": {
+          "pythonPath": "backend/.venv/bin/python",
+        },
+      },
+    },
+  },
+}

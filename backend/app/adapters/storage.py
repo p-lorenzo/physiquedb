@@ -10,6 +10,7 @@ boto3 with R2 credentials.
 from __future__ import annotations
 
 import logging
+from typing import override
 
 from app.domain.ports import ImageStoragePort
 
@@ -32,6 +33,7 @@ class CloudflareR2Adapter(ImageStoragePort):
         )
     """
 
+    @override
     async def save_image(self, file_data: bytes, filename: str) -> str:
         """
         Persist image bytes to R2 and return the public URL.

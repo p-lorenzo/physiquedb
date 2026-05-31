@@ -2,5 +2,5 @@
 #
 # This package will contain:
 #   - BF% adaptive binary search algorithm
-#   - Trimmed-mean vote aggregation
+#   - Trimmed-mean estimate aggregation
 #   - Quiz session state machine

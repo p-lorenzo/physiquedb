@@ -6,12 +6,12 @@ Handles user registration, login, and authenticated route dependencies.
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, ClassVar
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,29 +31,33 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/auth/login")
 
 # ── Schemas ─────────────────────────────────────────────
 
+
 class UserRegisterRequest(BaseModel):
     """Payload to register a new lightweight user (SSO-ready)."""
+
     email: EmailStr
     password: str = Field(..., min_length=8, description="Password (min 8 chars)")
 
 
 class UserResponse(BaseModel):
     """User profile data returned to client."""
+
     id: UUID
     email: str
 
-    class Config:
-        from_attributes = True
+    model_config: ClassVar[ConfigDict] = {"from_attributes": True}
 
 
 class TokenResponse(BaseModel):
     """Response returned upon successful authentication."""
+
     access_token: str
     token_type: str = "bearer"
     user: UserResponse
 
 
 # ── Dependencies ────────────────────────────────────────
+
 
 async def get_current_user(
     token: Annotated[str, Depends(oauth2_scheme)],
@@ -73,9 +77,10 @@ async def get_current_user(
     if payload is None:
         raise credentials_exception
 
-    email: str | None = payload.get("sub")
-    if email is None:
+    sub = payload.get("sub")
+    if not isinstance(sub, str):
         raise credentials_exception
+    email = sub
 
     # Query the user in the database
     result = await db.execute(select(DBUser).where(DBUser.email == email))
@@ -89,6 +94,7 @@ async def get_current_user(
 
 # ── Endpoints ───────────────────────────────────────────
 
+
 @router.post("/register", response_model=UserResponse, status_code=201)
 async def register(
     payload: UserRegisterRequest,
@@ -99,7 +105,9 @@ async def register(
     Minimal profile (email+password).
     """
     # Check if user already exists
-    existing_user = await db.execute(select(DBUser).where(DBUser.email == payload.email))
+    existing_user = await db.execute(
+        select(DBUser).where(DBUser.email == payload.email)
+    )
     if existing_user.scalar_one_or_none():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -123,7 +131,7 @@ async def register(
 async def login(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
     db: Annotated[AsyncSession, Depends(get_db_session)],
-) -> dict:
+) -> dict[str, object]:
     """
     Authenticate user via credentials and return JWT Access Token.
     Compatible with Swagger/OAuth2 standard password flows.
@@ -132,7 +140,11 @@ async def login(
     result = await db.execute(select(DBUser).where(DBUser.email == form_data.username))
     db_user = result.scalar_one_or_none()
 
-    if not db_user or not db_user.hashed_password or not verify_password(form_data.password, db_user.hashed_password):
+    if (
+        not db_user
+        or not db_user.hashed_password
+        or not verify_password(form_data.password, db_user.hashed_password)
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Credenziali non valide.",
@@ -151,7 +163,7 @@ async def login(
 
 @router.get("/me", response_model=UserResponse)
 async def get_my_profile(
-    current_user: Annotated[DBUser, Depends(get_current_user)]
+    current_user: Annotated[DBUser, Depends(get_current_user)],
 ) -> DBUser:
     """
     Get the authenticated user's profile.

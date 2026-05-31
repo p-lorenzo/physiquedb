@@ -5,21 +5,23 @@ Configures the ASGI application, middleware, and API routers.
 """
 
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.adapters.database import engine, Base
-from app.adapters import db_models  # Ensures models are imported for metadata creation
-from app.routers import quiz, auth
+from app.adapters.database import Base, engine
+from app.routers import auth, quiz
+
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(_app: FastAPI):
     # Auto-create tables on startup (very useful for local development & MVP phase)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     yield
     # Dispose connection pools on shutdown
     await engine.dispose()
+
 
 # ── Application factory ────────────────────────────────
 app = FastAPI(
