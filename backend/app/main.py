@@ -38,10 +38,12 @@ app = FastAPI(
 )
 
 # ── CORS Configuration ─────────────────────────────────
-# Legge le origini permesse dall'ambiente (separate da virgola)
-# Esempio: ALLOWED_ORIGINS=https://physiquedb.pages.dev,http://localhost:5173
 allowed_origins_raw = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173")
 origins = [origin.strip() for origin in allowed_origins_raw.split(",")]
+
+# Nota: se allow_credentials=True, origins non può essere ["*"]
+# Se l'utente mette "*", i browser bloccheranno comunque le chiamate se ci sono cookies/auth headers
+print(f"CORS: Allowed origins are: {origins}")
 
 app.add_middleware(
     CORSMiddleware,
