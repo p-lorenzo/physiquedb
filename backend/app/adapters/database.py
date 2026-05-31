@@ -18,10 +18,18 @@ from sqlalchemy.orm import DeclarativeBase
 
 # ── Database URL Configuration ──────────────────────────
 # Default fallback points to localhost (useful for local execution outside docker container)
-DATABASE_URL = os.getenv(
+_RAW_DATABASE_URL = os.getenv(
     "DATABASE_URL",
     "postgresql+asyncpg://physiquedb:physiquedb_dev_password@localhost:5432/physiquedb_dev",
 )
+
+# Auto-fix for common deployment string issues (e.g. Neon/Render standard strings)
+if _RAW_DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = _RAW_DATABASE_URL.replace(
+        "postgresql://", "postgresql+asyncpg://", 1
+    )
+else:
+    DATABASE_URL = _RAW_DATABASE_URL
 
 # ── Async Engine & Sessionmaker ─────────────────────────
 engine = create_async_engine(DATABASE_URL, echo=False, future=True)
@@ -38,6 +46,7 @@ async_session_factory = async_sessionmaker(
 # ── Declarative Base ────────────────────────────────────
 class Base(DeclarativeBase):
     """Base class for all SQLAlchemy database models."""
+
     pass
 
 
