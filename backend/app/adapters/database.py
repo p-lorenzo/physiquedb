@@ -31,6 +31,15 @@ if _RAW_DATABASE_URL.startswith("postgresql://"):
 else:
     DATABASE_URL = _RAW_DATABASE_URL
 
+# asyncpg is very strict with query parameters. Let's strip problematic ones like channel_binding
+if "channel_binding=" in DATABASE_URL:
+    import re
+
+    DATABASE_URL = re.sub(r"[&?]channel_binding=[^&]*", "", DATABASE_URL)
+    # Ensure we don't leave a trailing '?' or '&'
+    DATABASE_URL = DATABASE_URL.rstrip("?").rstrip("&")
+
+
 # ── Async Engine & Sessionmaker ─────────────────────────
 engine = create_async_engine(DATABASE_URL, echo=False, future=True)
 
