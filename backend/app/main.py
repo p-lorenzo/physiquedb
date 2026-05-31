@@ -4,6 +4,7 @@ PhysiqueDB — FastAPI Application Entrypoint
 Configures the ASGI application, middleware, and API routers.
 """
 
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -15,9 +16,13 @@ from app.routers import auth, quiz
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    # Auto-create tables on startup (very useful for local development & MVP phase)
+    # Auto-create tables on startup
     async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(
+            Base.metadata.allfiles
+            if hasattr(Base.metadata, "allfiles")
+            else Base.metadata.create_all
+        )
     yield
     # Dispose connection pools on shutdown
     await engine.dispose()
@@ -36,10 +41,15 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# ── CORS — permissivo in sviluppo, da restringere in produzione ──
+# ── CORS Configuration ─────────────────────────────────
+# Legge le origini permesse dall'ambiente (separate da virgola)
+# Esempio: ALLOWED_ORIGINS=https://physiquedb.pages.dev,http://localhost:5173
+allowed_origins_raw = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173")
+origins = [origin.strip() for origin in allowed_origins_raw.split(",")]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],  # Vite dev server
+    allow_origins=origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
