@@ -2,51 +2,79 @@
 PhysiqueDB — Cloudflare R2 Storage Adapter
 
 Concrete implementation of ImageStoragePort targeting Cloudflare R2
-(S3-compatible object storage). In the MVP phase this is a stub that
-returns a deterministic dummy URL. The real implementation will use
-boto3 with R2 credentials.
+(S3-compatible object storage).
 """
 
 from __future__ import annotations
 
 import logging
+import os
 from typing import override
+
+import boto3
+from botocore.config import Config
 
 from app.domain.ports import ImageStoragePort
 
 logger = logging.getLogger(__name__)
 
-# ── Configuration (will move to env/settings in production) ─
-_R2_PUBLIC_BASE = "https://r2.physiquedb.dev"
+# ── Configuration (Loaded from environment variables) ─────────
+R2_ACCOUNT_ID = os.getenv("R2_ACCOUNT_ID")
+R2_ACCESS_KEY = os.getenv("R2_ACCESS_KEY")
+R2_SECRET_KEY = os.getenv("R2_SECRET_KEY")
+R2_BUCKET_NAME = os.getenv("R2_BUCKET_NAME", "physiquedb-images")
+R2_PUBLIC_DOMAIN = os.getenv(
+    "R2_PUBLIC_DOMAIN"
+)  # e.g., pub-abc.r2.dev or custom domain
 
 
 class CloudflareR2Adapter(ImageStoragePort):
     """
-    Stub adapter for Cloudflare R2 object storage.
-
-    TODO: Replace stub with real boto3 client initialisation:
-        self._client = boto3.client(
-            "s3",
-            endpoint_url=settings.R2_ENDPOINT,
-            aws_access_key_id=settings.R2_ACCESS_KEY,
-            aws_secret_access_key=settings.R2_SECRET_KEY,
-        )
+    Adapter for Cloudflare R2 object storage using boto3.
     """
+
+    def __init__(self):
+        if not all([R2_ACCOUNT_ID, R2_ACCESS_KEY, R2_SECRET_KEY]):
+            logger.warning(
+                "R2 credentials missing. Storage operations will fail. "
+                "Ensure R2_ACCOUNT_ID, R2_ACCESS_KEY, and R2_SECRET_KEY are set."
+            )
+
+        self._endpoint_url = f"https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+        self._s3_client = boto3.client(
+            "s3",
+            endpoint_url=self._endpoint_url,
+            aws_access_key_id=R2_ACCESS_KEY,
+            aws_secret_access_key=R2_SECRET_KEY,
+            config=Config(signature_version="s3v4"),
+            region_name="auto",  # R2 expects "auto"
+        )
 
     @override
     async def save_image(self, file_data: bytes, filename: str) -> str:
         """
         Persist image bytes to R2 and return the public URL.
-
-        Current behaviour (stub): logs the operation and returns a
-        deterministic dummy URL without performing any network I/O.
         """
-        size_kb = len(file_data) / 1024
-        logger.info(
-            "R2 STUB — would upload %.1f KB as '%s'",
-            size_kb,
-            filename,
-        )
+        try:
+            # Note: upload_fileobj or put_object are synchronous in boto3.
+            # In a high-traffic production app, we'd use aiobotocore for true async.
+            # For MVP/Staging, this is acceptable within FastAPI's thread pool.
+            self._s3_client.put_object(
+                Bucket=R2_BUCKET_NAME,
+                Key=filename,
+                Body=file_data,
+                ContentType="image/jpeg",  # Defaulting to jpeg, can be improved to detect MIME
+            )
 
-        # Stub: return a predictable URL for testing
-        return f"{_R2_PUBLIC_BASE}/{filename}"
+            logger.info(
+                "Successfully uploaded '%s' to R2 bucket '%s'", filename, R2_BUCKET_NAME
+            )
+
+            if R2_PUBLIC_DOMAIN:
+                return f"https://{R2_PUBLIC_DOMAIN}/{filename}"
+
+            return f"{self._endpoint_url}/{R2_BUCKET_NAME}/{filename}"
+
+        except Exception as e:
+            logger.error("Failed to upload image to R2: %s", str(e))
+            raise
