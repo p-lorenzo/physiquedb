@@ -18,30 +18,32 @@ from sqlalchemy.orm import DeclarativeBase
 
 # ── Database URL Configuration ──────────────────────────
 # Default fallback points to localhost (useful for local execution outside docker container)
-_RAW_DATABASE_URL = os.getenv(
+_RAW_URL = os.getenv(
     "DATABASE_URL",
     "postgresql+asyncpg://physiquedb:physiquedb_dev_password@localhost:5432/physiquedb_dev",
 )
 
-# Auto-fix for common deployment string issues (e.g. Neon/Render standard strings)
-if _RAW_DATABASE_URL.startswith("postgresql://"):
-    DATABASE_URL = _RAW_DATABASE_URL.replace(
-        "postgresql://", "postgresql+asyncpg://", 1
-    )
+# 1. Fix Protocol
+if _RAW_URL.startswith("postgresql://"):
+    _RAW_URL = _RAW_URL.replace("postgresql://", "postgresql+asyncpg://", 1)
+
+# 2. Strip all query parameters from the URL to avoid asyncpg parsing errors
+# We will pass them explicitly in connect_args instead.
+if "?" in _RAW_URL:
+    DATABASE_URL = _RAW_URL.split("?")[0]
 else:
-    DATABASE_URL = _RAW_DATABASE_URL
+    DATABASE_URL = _RAW_URL
 
-# asyncpg is very strict with query parameters. Let's strip problematic ones like channel_binding
-if "channel_binding=" in DATABASE_URL:
-    import re
-
-    DATABASE_URL = re.sub(r"[&?]channel_binding=[^&]*", "", DATABASE_URL)
-    # Ensure we don't leave a trailing '?' or '&'
-    DATABASE_URL = DATABASE_URL.rstrip("?").rstrip("&")
-
+# 3. Setup connect_args for SSL
+# Neon requires SSL. By passing it here, we avoid issues with URL encoding.
+connect_args = {}
+if "neon.tech" in DATABASE_URL or "ssl=" in _RAW_URL or "sslmode=" in _RAW_URL:
+    connect_args["ssl"] = "require"
 
 # ── Async Engine & Sessionmaker ─────────────────────────
-engine = create_async_engine(DATABASE_URL, echo=False, future=True)
+engine = create_async_engine(
+    DATABASE_URL, echo=False, future=True, connect_args=connect_args
+)
 
 async_session_factory = async_sessionmaker(
     bind=engine,
