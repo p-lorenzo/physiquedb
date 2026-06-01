@@ -9,12 +9,15 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import override
+from typing import TYPE_CHECKING, override
 
-import boto3
+from boto3 import client  # type: ignore[reportUnknownMemberType]
 from botocore.config import Config
 
 from app.domain.ports import ImageStoragePort
+
+if TYPE_CHECKING:
+    from mypy_boto3_s3 import S3Client
 
 logger = logging.getLogger(__name__)
 
@@ -33,15 +36,18 @@ class CloudflareR2Adapter(ImageStoragePort):
     Adapter for Cloudflare R2 object storage using boto3.
     """
 
+    _endpoint_url: str
+    _s3_client: S3Client
+
     def __init__(self):
         if not all([R2_ACCOUNT_ID, R2_ACCESS_KEY, R2_SECRET_KEY]):
             logger.warning(
                 "R2 credentials missing. Storage operations will fail. "
-                "Ensure R2_ACCOUNT_ID, R2_ACCESS_KEY, and R2_SECRET_KEY are set."
+                + "Ensure R2_ACCOUNT_ID, R2_ACCESS_KEY, and R2_SECRET_KEY are set."
             )
 
         self._endpoint_url = f"https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
-        self._s3_client = boto3.client(
+        self._s3_client = client(
             "s3",
             endpoint_url=self._endpoint_url,
             aws_access_key_id=R2_ACCESS_KEY,
@@ -59,7 +65,7 @@ class CloudflareR2Adapter(ImageStoragePort):
             # Note: upload_fileobj or put_object are synchronous in boto3.
             # In a high-traffic production app, we'd use aiobotocore for true async.
             # For MVP/Staging, this is acceptable within FastAPI's thread pool.
-            self._s3_client.put_object(
+            _ = self._s3_client.put_object(
                 Bucket=R2_BUCKET_NAME,
                 Key=filename,
                 Body=file_data,

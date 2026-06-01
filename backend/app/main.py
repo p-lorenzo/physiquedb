@@ -34,7 +34,7 @@ app = FastAPI(
     title="PhysiqueDB API",
     description=(
         "API per la stima visiva della composizione corporea (BF%) "
-        "tramite quiz adattivo e database collaborativo di immagini."
+        + "tramite quiz adattivo e database collaborativo di immagini."
     ),
     version="0.1.0",
     docs_url="/docs",
