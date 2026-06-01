@@ -36,3 +36,18 @@ class ImageStoragePort(ABC):
             StorageError: If the upload fails for any infrastructure reason.
         """
         ...
+
+
+class EmailPort(ABC):
+    """
+    Port for sending emails (verification, notifications, etc.).
+    """
+
+    @abstractmethod
+    async def send_verification_email(
+        self, recipient_email: str, verification_token: str
+    ) -> None:
+        """
+        Send a verification link to a user.
+        """
+        ...

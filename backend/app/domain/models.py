@@ -60,6 +60,13 @@ class User(BaseModel):
 
     id: UUID = Field(default_factory=uuid4)
     email: str = Field(..., description="Unique email address")
+    full_name: str | None = Field(None, description="Optional display name")
+    is_active: bool = Field(
+        False, description="Whether the user has verified their email"
+    )
+    verification_token: str | None = Field(
+        None, description="Token for email verification/password setup"
+    )
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     model_config: ClassVar[ConfigDict] = {"frozen": True}

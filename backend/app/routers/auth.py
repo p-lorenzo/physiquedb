@@ -44,8 +44,17 @@ class UserResponse(BaseModel):
 
     id: UUID
     email: str
+    full_name: str | None = None
+    is_active: bool
 
     model_config: ClassVar[ConfigDict] = {"from_attributes": True}
+
+
+class UserActivateRequest(BaseModel):
+    """Payload to activate an account via verification token."""
+
+    token: str
+    password: str = Field(..., min_length=8, description="Password (min 8 chars)")
 
 
 class TokenResponse(BaseModel):
@@ -151,6 +160,12 @@ async def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    if not db_user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account non ancora attivato. Controlla la tua email.",
+        )
+
     # Generate JWT
     access_token = create_access_token(data={"sub": db_user.email})
 
@@ -159,6 +174,35 @@ async def login(
         "token_type": "bearer",
         "user": db_user,
     }
+
+
+@router.post("/activate", response_model=UserResponse)
+async def activate_account(
+    payload: UserActivateRequest,
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> DBUser:
+    """
+    Activate a pending account using a verification token and setting a password.
+    """
+    result = await db.execute(
+        select(DBUser).where(DBUser.verification_token == payload.token)
+    )
+    db_user = result.scalar_one_or_none()
+
+    if not db_user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Token di verifica non valido o scaduto.",
+        )
+
+    # Set password and activate
+    db_user.hashed_password = get_password_hash(payload.password)
+    db_user.is_active = True
+    db_user.verification_token = None  # Burn the token
+
+    await db.flush()
+
+    return db_user
 
 
 @router.get("/me", response_model=UserResponse)

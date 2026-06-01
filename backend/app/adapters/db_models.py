@@ -25,9 +25,14 @@ class DBUser(Base):
     email: Mapped[str] = mapped_column(
         String(255), unique=True, nullable=False, index=True
     )
-    hashed_password: Mapped[str] = mapped_column(
+    full_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    hashed_password: Mapped[str | None] = mapped_column(
         String(255), nullable=True
-    )  # Nullable to support future SSO users without passwords
+    )  # Nullable to support pending accounts or future SSO
+    is_active: Mapped[bool] = mapped_column(default=False, server_default="false")
+    verification_token: Mapped[str | None] = mapped_column(
+        String(255), nullable=True, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         default=func.now(), server_default=func.now()
     )
