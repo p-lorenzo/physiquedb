@@ -1,11 +1,19 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { UploadCloud, ChevronRight, User, Activity, Dumbbell, Scale, Ruler } from "lucide-react";
-import axios from "axios";
+import {
+  UploadCloud,
+  ChevronRight,
+  User,
+  Activity,
+  Dumbbell,
+  Scale,
+  Ruler,
+} from "lucide-react";
+import api from "@/lib/api";
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
-  
+
   const [formData, setFormData] = useState({
     email: "",
     age: "25",
@@ -14,13 +22,15 @@ export default function OnboardingPage() {
     weight: "75",
     muscle_tier: "intermediate",
   });
-  
+
   const [image, setImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
+  ) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
@@ -38,22 +48,29 @@ export default function OnboardingPage() {
       setError("Per favore carica una tua foto.");
       return;
     }
-    
+
     setIsLoading(true);
     setError("");
-    
+
     const fd = new FormData();
     Object.entries(formData).forEach(([k, v]) => fd.append(k, v));
     fd.append("image", image);
-    
+
     try {
-      const res = await axios.post("/api/quiz/onboarding", fd, {
+      const res = await api.post("/api/quiz/onboarding", fd, {
         headers: { "Content-Type": "multipart/form-data" },
       });
       navigate(`/quiz/${res.data.image_id}`);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      setError(err.response?.data?.detail || "Si è verificato un errore durante l'onboarding.");
+      if (axios.isAxiosError(err)) {
+        setError(
+          err.response?.data?.detail ||
+            "Si è verificato un errore durante l'onboarding.",
+        );
+      } else {
+        setError("Si è verificato un errore sconosciuto.");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -66,41 +83,52 @@ export default function OnboardingPage() {
           <h1 className="text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-emerald-400 to-cyan-400">
             PhysiqueDB
           </h1>
-          <p className="text-neutral-400 mt-2">Inizia il tuo percorso. Scopri il tuo Body Fat %.</p>
+          <p className="text-neutral-400 mt-2">
+            Inizia il tuo percorso. Scopri il tuo Body Fat %.
+          </p>
         </div>
-        
+
         {error && (
           <div className="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm text-center">
             {error}
           </div>
         )}
-        
+
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="space-y-4">
-            
             {/* Image Dropzone */}
             <div className="relative group rounded-2xl overflow-hidden border-2 border-dashed border-neutral-700 hover:border-emerald-500/50 transition-colors bg-neutral-950/50">
-              <input 
-                type="file" 
-                accept="image/*" 
+              <input
+                type="file"
+                accept="image/*"
                 onChange={handleImageChange}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
               />
               <div className="h-64 flex flex-col items-center justify-center p-6 text-center">
                 {imagePreview ? (
-                  <img src={imagePreview} alt="Preview" className="absolute inset-0 w-full h-full object-cover opacity-80" />
+                  <img
+                    src={imagePreview}
+                    alt="Preview"
+                    className="absolute inset-0 w-full h-full object-cover opacity-80"
+                  />
                 ) : (
                   <>
                     <div className="p-4 rounded-full bg-neutral-800 mb-4 group-hover:scale-110 transition-transform">
                       <UploadCloud className="w-8 h-8 text-emerald-400" />
                     </div>
-                    <p className="font-medium text-neutral-200">Trascina qui o clicca per caricare</p>
-                    <p className="text-sm text-neutral-500 mt-1">Scegli una foto frontale del tuo fisico (JPEG/PNG)</p>
+                    <p className="font-medium text-neutral-200">
+                      Trascina qui o clicca per caricare
+                    </p>
+                    <p className="text-sm text-neutral-500 mt-1">
+                      Scegli una foto frontale del tuo fisico (JPEG/PNG)
+                    </p>
                   </>
                 )}
                 {imagePreview && (
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-                    <p className="font-medium text-white shadow-lg">Clicca per cambiare foto</p>
+                    <p className="font-medium text-white shadow-lg">
+                      Clicca per cambiare foto
+                    </p>
                   </div>
                 )}
               </div>
@@ -112,8 +140,12 @@ export default function OnboardingPage() {
                 <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider flex items-center gap-2">
                   <User className="w-3.5 h-3.5" /> Email
                 </label>
-                <input 
-                  required type="email" name="email" value={formData.email} onChange={handleChange}
+                <input
+                  required
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleChange}
                   className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                   placeholder="La tua email"
                 />
@@ -123,8 +155,14 @@ export default function OnboardingPage() {
                 <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider flex items-center gap-2">
                   <Activity className="w-3.5 h-3.5" /> Età
                 </label>
-                <input 
-                  required type="number" min="13" max="120" name="age" value={formData.age} onChange={handleChange}
+                <input
+                  required
+                  type="number"
+                  min="13"
+                  max="120"
+                  name="age"
+                  value={formData.age}
+                  onChange={handleChange}
                   className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                 />
               </div>
@@ -133,8 +171,10 @@ export default function OnboardingPage() {
                 <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider flex items-center gap-2">
                   <User className="w-3.5 h-3.5" /> Genere
                 </label>
-                <select 
-                  name="gender" value={formData.gender} onChange={handleChange}
+                <select
+                  name="gender"
+                  value={formData.gender}
+                  onChange={handleChange}
                   className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                 >
                   <option value="male">Uomo</option>
@@ -146,8 +186,10 @@ export default function OnboardingPage() {
                 <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider flex items-center gap-2">
                   <Dumbbell className="w-3.5 h-3.5" /> Livello Muscolare
                 </label>
-                <select 
-                  name="muscle_tier" value={formData.muscle_tier} onChange={handleChange}
+                <select
+                  name="muscle_tier"
+                  value={formData.muscle_tier}
+                  onChange={handleChange}
                   className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                 >
                   <option value="beginner">Principiante</option>
@@ -161,8 +203,14 @@ export default function OnboardingPage() {
                 <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider flex items-center gap-2">
                   <Ruler className="w-3.5 h-3.5" /> Altezza (cm)
                 </label>
-                <input 
-                  required type="number" min="100" max="250" name="height" value={formData.height} onChange={handleChange}
+                <input
+                  required
+                  type="number"
+                  min="100"
+                  max="250"
+                  name="height"
+                  value={formData.height}
+                  onChange={handleChange}
                   className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                 />
               </div>
@@ -171,23 +219,32 @@ export default function OnboardingPage() {
                 <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider flex items-center gap-2">
                   <Scale className="w-3.5 h-3.5" /> Peso (kg)
                 </label>
-                <input 
-                  required type="number" min="30" max="300" step="0.1" name="weight" value={formData.weight} onChange={handleChange}
+                <input
+                  required
+                  type="number"
+                  min="30"
+                  max="300"
+                  step="0.1"
+                  name="weight"
+                  value={formData.weight}
+                  onChange={handleChange}
                   className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                 />
               </div>
             </div>
           </div>
 
-          <button 
-            type="submit" 
+          <button
+            type="submit"
             disabled={isLoading}
             className="w-full relative group overflow-hidden rounded-xl p-[1px]"
           >
             <span className="absolute inset-0 bg-gradient-to-r from-emerald-500 to-cyan-500 opacity-70 group-hover:opacity-100 transition-opacity"></span>
             <div className="relative flex items-center justify-center gap-2 bg-neutral-950/80 backdrop-blur-sm px-6 py-4 rounded-xl text-white font-medium transition-colors group-hover:bg-transparent">
               {isLoading ? "Creazione in corso..." : "Inizia il Quiz"}
-              {!isLoading && <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />}
+              {!isLoading && (
+                <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+              )}
             </div>
           </button>
         </form>
