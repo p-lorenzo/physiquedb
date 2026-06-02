@@ -1,3 +1,5 @@
+import axios from "axios";
+
 /**
  * PhysiqueDB — API Client Configuration
  *
@@ -7,15 +9,22 @@
  */
 
 // Vite automatically injects variables prefixed with VITE_ from .env files or environment
-export const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+export const API_BASE_URL =
+  import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 /**
- * Helper to construct full API URLs
+ * Pre-configured axios instance for all API calls
+ */
+const api = axios.create({
+  baseURL: API_BASE_URL,
+});
+
+export default api;
+
+/**
+ * Helper to construct full API URLs (legacy/fallback)
  */
 export const getApiUrl = (endpoint: string): string => {
   const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
   return `${API_BASE_URL}${cleanEndpoint}`;
 };
-
-// Example usage:
-// fetch(getApiUrl("/quiz/init"))

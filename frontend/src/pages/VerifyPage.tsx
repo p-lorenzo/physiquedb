@@ -43,9 +43,13 @@ export default function VerifyPage() {
         password: password
       });
       setSuccess(true);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      setError(err.response?.data?.detail || "Errore durante l'attivazione. Il token potrebbe essere scaduto.");
+      if (axios.isAxiosError(err)) {
+        setError(err.response?.data?.detail || "Errore durante l'attivazione. Il token potrebbe essere scaduto.");
+      } else {
+        setError("Errore sconosciuto durante l'attivazione.");
+      }
     } finally {
       setIsLoading(false);
     }
