@@ -32,6 +32,7 @@ jobs:
           pytest
         env:
           DATABASE_URL: "sqlite+aiosqlite:///:memory:"
+          ENVIRONMENT: "local"
 
   test-frontend:
     runs-on: ubuntu-latest

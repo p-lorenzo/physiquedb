@@ -10,6 +10,7 @@ import {
   Ruler,
 } from "lucide-react";
 import api from "@/lib/api";
+import axios from "axios";
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
