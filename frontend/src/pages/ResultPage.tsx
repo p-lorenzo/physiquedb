@@ -1,12 +1,9 @@
 import { useEffect, useState } from "react";
-import { useParams, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { Sparkles, Mail } from "lucide-react";
-import axios from "axios";
 
 export default function ResultPage() {
-  const { imageId } = useParams<{ imageId: string }>();
   const location = useLocation();
-  const [bfValue, setBfValue] = useState<number | null>(null);
 
   const [displayBf, setDisplayBf] = useState(0);
   const targetBf = location.state?.estimatedBf || 15.0; // fallback
