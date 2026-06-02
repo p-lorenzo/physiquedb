@@ -4,7 +4,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.main import app
-from app.adapters.database import DATABASE_URL, get_db_session
+from app.adapters.database import DATABASE_URL, get_db_session, Base
+from app.domain import models  # ensure models are loaded so Base.metadata knows about them
 
 # Motore del DB di test senza pooling per evitare "Future attached to different loop"
 test_engine = create_async_engine(DATABASE_URL, poolclass=NullPool)
@@ -16,6 +17,10 @@ async def db_session():
     a fine test, in modo da isolare i test senza sporcare il database.
     """
     async with test_engine.connect() as conn:
+        # Crea le tabelle nel DB in memory per la connessione corrente
+        await conn.run_sync(Base.metadata.create_all)
+        await conn.commit()
+        
         transaction = await conn.begin()
         async_session = AsyncSession(conn, expire_on_commit=False, autoflush=False)
         
