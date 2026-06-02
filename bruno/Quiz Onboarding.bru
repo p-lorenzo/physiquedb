@@ -1,0 +1,21 @@
+meta {
+  name: Quiz Onboarding
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/quiz/onboarding
+  body: multipartForm
+  auth: none
+}
+
+body:multipart-form {
+  email: onboarding@example.com
+  age: 25
+  gender: male
+  height: 180.5
+  weight: 75.0
+  muscle_tier: intermediate
+  image: @file(placeholder.jpg)
+}

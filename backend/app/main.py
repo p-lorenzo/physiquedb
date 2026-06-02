@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.adapters.database import Base, engine
 from app.routers import auth, quiz
@@ -61,6 +62,12 @@ app.add_middleware(
 # ── Routers ─────────────────────────────────────────────
 app.include_router(quiz.router)
 app.include_router(auth.router)
+
+# ── Static Files (Local Dev) ────────────────────────────
+if os.getenv("ENVIRONMENT") == "local":
+    # Ensure uploads dir exists before mounting
+    os.makedirs("uploads", exist_ok=True)
+    app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
 
 @app.get("/", tags=["root"])

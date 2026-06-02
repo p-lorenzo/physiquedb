@@ -44,7 +44,6 @@ class UserResponse(BaseModel):
 
     id: UUID
     email: str
-    full_name: str | None = None
     is_active: bool
 
     model_config: ClassVar[ConfigDict] = {"from_attributes": True}

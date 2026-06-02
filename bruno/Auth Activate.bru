@@ -1,0 +1,18 @@
+meta {
+  name: Auth Activate
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/auth/activate
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "token": "YOUR_VERIFICATION_TOKEN_HERE",
+    "password": "newsecurepassword123"
+  }
+}

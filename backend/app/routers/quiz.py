@@ -7,6 +7,7 @@ Handles quiz session initialisation and step progression.
 
 from __future__ import annotations
 
+import os
 import secrets
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -19,8 +20,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.database import get_db_session
 from app.adapters.db_models import DBImage, DBUser
 from app.adapters.email import ConsoleEmailAdapter
-from app.adapters.storage import CloudflareR2Adapter
+from app.adapters.storage import CloudflareR2Adapter, LocalStorageAdapter
 from app.domain.models import Gender, MuscleTier
+from app.domain.ports import ImageStoragePort
 
 router = APIRouter(prefix="/api/quiz", tags=["quiz"])
 
@@ -28,7 +30,9 @@ router = APIRouter(prefix="/api/quiz", tags=["quiz"])
 # ── Dependencies ────────────────────────────────────────
 
 
-def get_storage_adapter():
+def get_storage_adapter() -> ImageStoragePort:
+    if os.getenv("ENVIRONMENT") == "local":
+        return LocalStorageAdapter()
     return CloudflareR2Adapter()
 
 
@@ -78,9 +82,8 @@ async def start_onboarding(
     muscle_tier: Annotated[MuscleTier, Form()],
     image: Annotated[UploadFile, File()],
     db: Annotated[AsyncSession, Depends(get_db_session)],
-    storage: Annotated[CloudflareR2Adapter, Depends(get_storage_adapter)],
+    storage: Annotated[ImageStoragePort, Depends(get_storage_adapter)],
     email_service: Annotated[ConsoleEmailAdapter, Depends(get_email_adapter)],
-    full_name: Annotated[str | None, Form()] = None,
 ):
     """
     Handle the initial onboarding: creates a pending user and uploads the physique image.
@@ -93,7 +96,6 @@ async def start_onboarding(
         verification_token = secrets.token_urlsafe(32)
         db_user = DBUser(
             email=email,
-            full_name=full_name,
             is_active=False,
             verification_token=verification_token,
         )

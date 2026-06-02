@@ -20,6 +20,10 @@ frontend/.vite/
 .env
 .env.local
 .env.*.local
+.env.staging
+
+# ── Uploads ─────────────────────────────────────────────
+backend/uploads/
 
 # ── IDE ─────────────────────────────────────────────────
 .vscode/

@@ -12,57 +12,49 @@ async def test_quiz_health(async_client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_quiz_session_male(async_client: AsyncClient):
-    """Verifica l'avvio della sessione quiz per un utente maschile."""
+async def test_quiz_onboarding_success(async_client: AsyncClient):
+    """Verifica il processo di onboarding (creazione utente pending + caricamento immagine)."""
+    
     response = await async_client.post(
-        "/api/quiz/session",
-        json={
+        "/api/quiz/onboarding",
+        data={
+            "email": "onboarding@example.com",
+            "age": "25",
             "gender": "male",
+            "height": "180.5",
+            "weight": "75.0",
             "muscle_tier": "intermediate",
-            "age": 25,
-            "height": 180.5,
-            "weight": 75.0
+        },
+        files={
+            "image": ("test.jpg", b"fake_image_data", "image/jpeg")
         }
     )
+    
     assert response.status_code == 201
     data = response.json()
-    assert data["session_id"] is not None
-    assert data["bf_min"] == 4.0
-    assert data["bf_max"] == 40.0
+    assert "user_id" in data
+    assert "image_id" in data
+    assert "message" in data
 
 
 @pytest.mark.asyncio
-async def test_quiz_session_female(async_client: AsyncClient):
-    """Verifica l'avvio della sessione quiz per un utente femminile, dove i range sono fisiologicamente diversi."""
+async def test_quiz_onboarding_invalid_data(async_client: AsyncClient):
+    """Verifica che dati invalidi (es. altezza eccessiva) vengano respinti."""
+    
     response = await async_client.post(
-        "/api/quiz/session",
-        json={
-            "gender": "female",
-            "muscle_tier": "beginner",
-            "age": 30,
-            "height": 165.0,
-            "weight": 55.0
-        }
-    )
-    assert response.status_code == 201
-    data = response.json()
-    assert data["session_id"] is not None
-    assert data["bf_min"] == 10.0
-    assert data["bf_max"] == 48.0
-
-
-@pytest.mark.asyncio
-async def test_quiz_session_invalid_age(async_client: AsyncClient):
-    """Verifica che il payload venga validato da Pydantic (es. età troppo bassa)."""
-    response = await async_client.post(
-        "/api/quiz/session",
-        json={
+        "/api/quiz/onboarding",
+        data={
+            "email": "onboarding2@example.com",
+            "age": "25",
             "gender": "male",
+            "height": "999.0",  # Invalid height
+            "weight": "75.0",
             "muscle_tier": "intermediate",
-            "age": 10,
-            "height": 180.5,
-            "weight": 75.0
+        },
+        files={
+            "image": ("test.jpg", b"fake_image_data", "image/jpeg")
         }
     )
-    # L'API FastAPI restituisce 422 Unprocessable Entity per errori di validazione di Pydantic
+    
+    # 422 Unprocessable Entity
     assert response.status_code == 422

@@ -25,7 +25,6 @@ class DBUser(Base):
     email: Mapped[str] = mapped_column(
         String(255), unique=True, nullable=False, index=True
     )
-    full_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     hashed_password: Mapped[str | None] = mapped_column(
         String(255), nullable=True
     )  # Nullable to support pending accounts or future SSO

@@ -1,5 +1,7 @@
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 @pytest.mark.asyncio
 async def test_register_success(async_client: AsyncClient):
@@ -36,13 +38,16 @@ async def test_register_duplicate_email(async_client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_login_success(async_client: AsyncClient):
+async def test_login_success(async_client: AsyncClient, db_session: AsyncSession):
     """Verifica che un utente esistente riceva il token JWT al login."""
     # Registrazione utente
     await async_client.post(
         "/api/auth/register",
         json={"email": "loginuser@example.com", "password": "securepassword123"}
     )
+    
+    # Attiva l'utente bypassando l'attivazione token
+    await db_session.execute(text("UPDATE users SET is_active = true WHERE email = 'loginuser@example.com'"))
     
     # Login
     response = await async_client.post(
@@ -80,13 +85,14 @@ async def test_login_invalid_credentials(async_client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_auth_me_protected_route(async_client: AsyncClient):
+async def test_auth_me_protected_route(async_client: AsyncClient, db_session: AsyncSession):
     """Verifica l'accesso alla route protetta /api/auth/me con e senza token."""
     # Registrazione e Login
     await async_client.post(
         "/api/auth/register",
         json={"email": "me_user@example.com", "password": "securepassword123"}
     )
+    await db_session.execute(text("UPDATE users SET is_active = true WHERE email = 'me_user@example.com'"))
     login_response = await async_client.post(
         "/api/auth/login",
         data={"username": "me_user@example.com", "password": "securepassword123"}

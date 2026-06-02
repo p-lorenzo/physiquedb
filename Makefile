@@ -1,0 +1,31 @@
+.PHONY: up-local up-staging recreate-db recreate-staging-db test
+
+up-local:
+	@echo "Avvio ambiente LOCALE (DB Docker, Backend & Frontend su Host)..."
+	docker compose up db -d
+	@echo "Attesa che il DB sia pronto..."
+	sleep 3
+	bash -c "trap 'kill 0' SIGINT; \
+		cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && uvicorn app.main:app --reload --port 8000 & \
+		cd frontend && npm run dev & \
+		wait"
+
+up-staging:
+	@echo "Avvio ambiente STAGING (Backend & Frontend su Host, DB su Neon)..."
+	bash -c "trap 'kill 0' SIGINT; \
+		cd backend && source .venv/bin/activate && set -a && source .env.staging && set +a && uvicorn app.main:app --reload --port 8000 & \
+		cd frontend && npm run dev & \
+		wait"
+
+recreate-db:
+	@echo "⚠️  Distruzione del database locale e del volume associato..."
+	docker compose down -v
+	@echo "✅ Database rimosso. Al prossimo avvio (make up-local), le tabelle verranno ricreate vuote!"
+
+recreate-staging-db:
+	@echo "⚠️  Attenzione: Questo cancellerà tutte le tabelle nel database remoto di STAGING (Neon)!"
+	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.staging && set +a && python scripts/reset_db.py"
+
+test:
+	@echo "🧪 Esecuzione dei test automatici..."
+	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && pytest"

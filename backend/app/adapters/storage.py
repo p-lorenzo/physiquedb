@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
+from pathlib import Path
 from typing import TYPE_CHECKING, override
 
 from boto3 import client  # type: ignore[reportUnknownMemberType]
@@ -84,3 +85,24 @@ class CloudflareR2Adapter(ImageStoragePort):
         except Exception as e:
             logger.error("Failed to upload image to R2: %s", str(e))
             raise
+
+
+class LocalStorageAdapter(ImageStoragePort):
+    """
+    Adapter for storing images locally during development.
+    """
+
+    def __init__(self, upload_dir: str = "uploads"):
+        self.upload_dir = Path(upload_dir)
+        self.upload_dir.mkdir(parents=True, exist_ok=True)
+
+    @override
+    async def save_image(self, file_data: bytes, filename: str) -> str:
+        file_path = self.upload_dir / filename
+        file_path.parent.mkdir(parents=True, exist_ok=True)
+        file_path.write_bytes(file_data)
+        
+        logger.info("Successfully saved '%s' to local storage", filename)
+        
+        # This assumes the backend mounts the /uploads directory statically
+        return f"http://localhost:8000/uploads/{filename}"
