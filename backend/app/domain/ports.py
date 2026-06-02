@@ -23,17 +23,14 @@ class ImageStoragePort(ABC):
     @abstractmethod
     async def save_image(self, file_data: bytes, filename: str) -> str:
         """
-        Persist raw image bytes and return the public/signed URL.
+        Persist raw image bytes and return the object key / identifier.
+        """
+        ...
 
-        Args:
-            file_data: Raw binary content of the uploaded image.
-            filename: Desired object key / filename in the storage bucket.
-
-        Returns:
-            A URL string pointing to the stored image.
-
-        Raises:
-            StorageError: If the upload fails for any infrastructure reason.
+    @abstractmethod
+    async def get_image_url(self, storage_key: str) -> str:
+        """
+        Return a public or presigned URL for the given storage key.
         """
         ...
 

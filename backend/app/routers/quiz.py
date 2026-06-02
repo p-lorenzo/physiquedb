@@ -18,10 +18,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.database import get_db_session
-from app.adapters.db_models import DBImage, DBUser
+from app.adapters.db_models import DBImage, DBUser, DBBfEstimate
 from app.adapters.email import ConsoleEmailAdapter
 from app.adapters.storage import CloudflareR2Adapter, LocalStorageAdapter
-from app.domain.models import Gender, MuscleTier
+from app.domain.models import Gender, MuscleTier, EstimateSource
 from app.domain.ports import ImageStoragePort
 
 router = APIRouter(prefix="/api/quiz", tags=["quiz"])
@@ -61,6 +61,14 @@ class QuizSessionResponse(BaseModel):
     bf_max: float = Field(description="Upper bound of the BF% search range")
     total_steps: int = Field(description="Expected number of comparison steps")
     message: str
+
+class CatalogImage(BaseModel):
+    image_id: UUID
+    storage_key: str
+    bf_value: float
+
+class EstimateRequest(BaseModel):
+    bf_value: float = Field(..., ge=2.0, le=60.0)
 
 
 # ── Endpoints ───────────────────────────────────────────
@@ -134,27 +142,100 @@ async def start_onboarding(
     }
 
 
-async def create_quiz_session(payload: QuizSessionRequest) -> QuizSessionResponse:
+@router.get("/{image_id}", response_model=CatalogImage)
+async def get_quiz_image(
+    image_id: UUID,
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    storage: Annotated[ImageStoragePort, Depends(get_storage_adapter)]
+):
     """
-    Initialise a new Body Fat Estimate quiz session.
-
-    Sets the initial search range based on gender and returns a
-    session identifier that the frontend will use for subsequent
-    comparison steps.
+    Ritorna i dettagli dell'immagine target (quella caricata dall'utente).
     """
-    # Adaptive initial ranges based on gender (physiological defaults)
-    bf_min, bf_max = (4.0, 40.0) if payload.gender == Gender.MALE else (10.0, 48.0)
-
-    session_id = uuid4()
-
-    return QuizSessionResponse(
-        session_id=session_id,
-        bf_min=bf_min,
-        bf_max=bf_max,
-        total_steps=10,
-        message=(
-            f"Sessione quiz creata per {payload.gender.value} "
-            f"({payload.muscle_tier.value}), età {payload.age}. "
-            f"Range iniziale: {bf_min}%–{bf_max}%."
-        ),
+    result = await db.execute(select(DBImage).where(DBImage.id == image_id))
+    target_image = result.scalar_one_or_none()
+    
+    if not target_image:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Immagine non trovata")
+        
+    return CatalogImage(
+        image_id=target_image.id,
+        storage_key=await storage.get_image_url(target_image.storage_key),
+        bf_value=0.0
     )
+
+@router.get("/{image_id}/catalog", response_model=list[CatalogImage])
+async def get_quiz_catalog(
+    image_id: UUID,
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    storage: Annotated[ImageStoragePort, Depends(get_storage_adapter)]
+):
+    """
+    Ritorna un catalogo di immagini per la binary search ordinate per BF stimate,
+    basate sui dati demografici dell'immagine target.
+    """
+    # 1. Recupera l'immagine originale per leggerne i parametri
+    result = await db.execute(select(DBImage).where(DBImage.id == image_id))
+    target_image = result.scalar_one_or_none()
+    
+    if not target_image:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Immagine non trovata")
+        
+    # 2. Cerca immagini fittizie compatibili (stesso gender e muscle_tier) 
+    # e che abbiano una stima. Evitiamo la stessa immagine target.
+    from sqlalchemy.orm import joinedload
+    stmt = (
+        select(DBImage, DBBfEstimate)
+        .join(DBBfEstimate, DBBfEstimate.image_id == DBImage.id)
+        .where(
+            DBImage.gender == target_image.gender,
+            DBImage.muscle_tier == target_image.muscle_tier,
+            DBImage.id != target_image.id
+        )
+        .order_by(DBBfEstimate.bf_value.asc())
+    )
+    
+    catalog_result = await db.execute(stmt)
+    
+    catalog = []
+    # Use a set to prevent multiple images with the exact same BF to clutter the binary search
+    seen_bfs = set()
+    for img, est in catalog_result.all():
+        if est.bf_value not in seen_bfs:
+            seen_bfs.add(est.bf_value)
+            url = await storage.get_image_url(img.storage_key)
+            catalog.append(CatalogImage(
+                image_id=img.id,
+                storage_key=url,
+                bf_value=est.bf_value
+            ))
+            
+    return catalog
+
+@router.post("/{image_id}/estimate", status_code=201)
+async def submit_estimate(
+    image_id: UUID,
+    payload: EstimateRequest,
+    db: Annotated[AsyncSession, Depends(get_db_session)]
+):
+    """
+    Salva la stima finale del Body Fat calcolata alla fine della binary search.
+    """
+    result = await db.execute(select(DBImage).where(DBImage.id == image_id))
+    target_image = result.scalar_one_or_none()
+    
+    if not target_image:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Immagine non trovata")
+        
+    estimate = DBBfEstimate(
+        image_id=target_image.id,
+        user_id=target_image.user_id,
+        bf_value=payload.bf_value,
+        source=EstimateSource.QUIZ
+    )
+    db.add(estimate)
+    await db.flush()
+    
+    return {"message": "Stima salvata con successo", "estimate_id": estimate.id}

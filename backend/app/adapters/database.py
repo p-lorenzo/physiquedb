@@ -39,7 +39,7 @@ if "neon.tech" in DATABASE_URL or "ssl=" in _raw_url or "sslmode=" in _raw_url:
 
 # ── Async Engine & Sessionmaker ─────────────────────────
 engine = create_async_engine(
-    DATABASE_URL, echo=False, future=True, connect_args=connect_args
+    DATABASE_URL, echo=False, future=True, connect_args=connect_args, pool_pre_ping=True
 )
 
 async_session_factory = async_sessionmaker(
