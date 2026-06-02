@@ -1,4 +1,4 @@
-.PHONY: up-local up-staging recreate-db recreate-staging-db test
+.PHONY: up-local up-staging recreate-db recreate-staging-db test seed-db seed-staging-db
 
 up-local:
 	@echo "Avvio ambiente LOCALE (DB Docker, Backend & Frontend su Host)..."
@@ -29,3 +29,11 @@ recreate-staging-db:
 test:
 	@echo "🧪 Esecuzione dei test automatici..."
 	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && pytest"
+
+seed-db:
+	@echo "🌱 Esecuzione dello script di seeding sul database locale..."
+	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures.py"
+
+seed-staging-db:
+	@echo "🌱 Esecuzione dello script di seeding sul database di STAGING..."
+	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.staging && set +a && python scripts/seed_fixtures.py"

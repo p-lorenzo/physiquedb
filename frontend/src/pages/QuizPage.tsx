@@ -1,0 +1,187 @@
+import { useState, useEffect, useMemo } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { ArrowDown, ArrowUp, Loader2 } from "lucide-react";
+import axios from "axios";
+
+interface CatalogImage {
+  image_id: string;
+  storage_key: string;
+  bf_value: number;
+}
+
+export default function QuizPage() {
+  const { imageId } = useParams<{ imageId: string }>();
+  const navigate = useNavigate();
+  
+  const [catalog, setCatalog] = useState<CatalogImage[]>([]);
+  const [targetImage, setTargetImage] = useState<CatalogImage | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  
+  // Binary Search State
+  const [left, setLeft] = useState(0);
+  const [right, setRight] = useState(0);
+  
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const [catalogRes, targetRes] = await Promise.all([
+          axios.get(`/api/quiz/${imageId}/catalog`),
+          axios.get(`/api/quiz/${imageId}`)
+        ]);
+        
+        setTargetImage(targetRes.data);
+        
+        const data = catalogRes.data;
+        if (data.length === 0) {
+          setError("Nessuna immagine nel catalogo per questi parametri demografici.");
+        } else {
+          setCatalog(data);
+          setLeft(0);
+          setRight(data.length - 1);
+        }
+      } catch (err) {
+        console.error(err);
+        setError("Errore nel caricamento dei dati del quiz.");
+      } finally {
+        setLoading(false);
+      }
+    };
+    if (imageId) fetchData();
+  }, [imageId]);
+
+  const mid = useMemo(() => Math.floor((left + right) / 2), [left, right]);
+  
+  const finishQuiz = async (finalLeft: number, finalRight: number) => {
+    setSubmitting(true);
+    try {
+      // Calculate final estimate
+      let estimatedBf = 15.0; // fallback
+      if (finalRight < 0) {
+        estimatedBf = catalog[0].bf_value;
+      } else if (finalLeft >= catalog.length) {
+        estimatedBf = catalog[catalog.length - 1].bf_value;
+      } else {
+        estimatedBf = (catalog[finalRight].bf_value + catalog[finalLeft].bf_value) / 2;
+      }
+      
+      await axios.post(`/api/quiz/${imageId}/estimate`, { bf_value: estimatedBf });
+      navigate(`/result/${imageId}`, { state: { estimatedBf } });
+    } catch (err) {
+      console.error(err);
+      setError("Errore nel salvataggio della stima.");
+      setSubmitting(false);
+    }
+  };
+
+  const handleChoice = (choice: "UP" | "DOWN") => {
+    let newLeft = left;
+    let newRight = right;
+    
+    if (choice === "UP") {
+      // My BF is higher -> throw away bottom half
+      newLeft = mid + 1;
+    } else {
+      // My BF is lower -> throw away top half
+      newRight = mid - 1;
+    }
+    
+    if (newLeft > newRight) {
+      // Search is over
+      finishQuiz(newLeft, newRight);
+    } else {
+      setLeft(newLeft);
+      setRight(newRight);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex-1 flex items-center justify-center">
+        <Loader2 className="w-10 h-10 animate-spin text-emerald-500" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex-1 flex items-center justify-center p-6">
+        <div className="bg-red-500/10 text-red-400 p-6 rounded-xl border border-red-500/20 text-center">
+          {error}
+        </div>
+      </div>
+    );
+  }
+
+  if (submitting) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center">
+        <Loader2 className="w-12 h-12 animate-spin text-emerald-500 mb-4" />
+        <p className="text-xl font-medium text-emerald-400 animate-pulse">Elaborazione stima in corso...</p>
+      </div>
+    );
+  }
+
+  const currentImage = catalog[mid];
+
+  return (
+    <div className="flex-1 flex flex-col p-6 max-w-5xl mx-auto w-full">
+      <div className="text-center mb-10">
+        <h2 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-emerald-400 to-cyan-400">
+          Guess Up / Down
+        </h2>
+        <p className="text-neutral-400 mt-2">Confronta la tua foto col database. Hai più o meno grasso di questa persona?</p>
+      </div>
+
+      <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-8 items-center justify-center min-h-[500px]">
+        {/* User Image Side (placeholder for now since we don't have user image URL returned easily, but we can just say "La tua foto") */}
+        <div className="flex flex-col items-center space-y-4">
+          <h3 className="text-xl font-medium text-neutral-300">La tua foto</h3>
+          <div className="w-full max-w-sm aspect-[3/4] bg-neutral-900 rounded-2xl border-2 border-neutral-800 shadow-2xl flex items-center justify-center overflow-hidden">
+             {targetImage ? (
+               <img 
+                 src={targetImage.storage_key} 
+                 alt="Uploaded" 
+                 className="w-full h-full object-cover"
+               />
+             ) : (
+               <p className="text-neutral-600 font-medium">Immagine Originale</p>
+             )}
+          </div>
+        </div>
+
+        {/* Catalog Image Side */}
+        <div className="flex flex-col items-center space-y-4">
+          <h3 className="text-xl font-medium text-emerald-400">Foto del Database</h3>
+          <div className="relative w-full max-w-sm aspect-[3/4] bg-neutral-900 rounded-2xl border-2 border-emerald-900/50 shadow-[0_0_40px_rgba(16,185,129,0.15)] flex items-center justify-center overflow-hidden">
+             <img 
+               key={currentImage.image_id}
+               src={currentImage.storage_key} 
+               alt="Reference" 
+               className="w-full h-full object-cover animate-in fade-in zoom-in-95 duration-300"
+             />
+          </div>
+        </div>
+      </div>
+
+      {/* Action Buttons */}
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mt-12 mb-8">
+        <button 
+          onClick={() => handleChoice("DOWN")}
+          className="w-full sm:w-auto px-8 py-4 bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 hover:border-cyan-500 rounded-xl flex items-center justify-center gap-3 transition-all hover:scale-105"
+        >
+          <ArrowDown className="w-6 h-6 text-cyan-400" />
+          <span className="font-semibold text-lg text-white">Meno Grasso</span>
+        </button>
+        <button 
+          onClick={() => handleChoice("UP")}
+          className="w-full sm:w-auto px-8 py-4 bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 hover:border-red-500 rounded-xl flex items-center justify-center gap-3 transition-all hover:scale-105"
+        >
+          <span className="font-semibold text-lg text-white">Più Grasso</span>
+          <ArrowUp className="w-6 h-6 text-red-400" />
+        </button>
+      </div>
+    </div>
+  );
+}

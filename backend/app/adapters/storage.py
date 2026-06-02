@@ -77,14 +77,33 @@ class CloudflareR2Adapter(ImageStoragePort):
                 "Successfully uploaded '%s' to R2 bucket '%s'", filename, R2_BUCKET_NAME
             )
 
-            if R2_PUBLIC_DOMAIN:
-                return f"https://{R2_PUBLIC_DOMAIN}/{filename}"
-
-            return f"{self._endpoint_url}/{R2_BUCKET_NAME}/{filename}"
+            return filename
 
         except Exception as e:
             logger.error("Failed to upload image to R2: %s", str(e))
             raise
+
+    @override
+    async def get_image_url(self, storage_key: str) -> str:
+        # If the key is already a full URL (like the mock ones from placehold.co)
+        if storage_key.startswith("http://") or storage_key.startswith("https://"):
+            return storage_key
+            
+        try:
+            # Generate a presigned URL valid for 1 hour (3600 seconds)
+            url = self._s3_client.generate_presigned_url(
+                'get_object',
+                Params={'Bucket': R2_BUCKET_NAME, 'Key': storage_key},
+                ExpiresIn=3600
+            )
+            return url
+        except Exception as e:
+            logger.error("Failed to generate presigned URL for %s: %s", storage_key, str(e))
+            # Fallback to direct public URL if presigned fails
+            if R2_PUBLIC_DOMAIN:
+                domain = R2_PUBLIC_DOMAIN.replace("https://", "").replace("http://", "").rstrip("/")
+                return f"https://{domain}/{storage_key}"
+            return f"{self._endpoint_url}/{R2_BUCKET_NAME}/{storage_key}"
 
 
 class LocalStorageAdapter(ImageStoragePort):
@@ -104,5 +123,12 @@ class LocalStorageAdapter(ImageStoragePort):
         
         logger.info("Successfully saved '%s' to local storage", filename)
         
+        return filename
+
+    @override
+    async def get_image_url(self, storage_key: str) -> str:
+        if storage_key.startswith("http://") or storage_key.startswith("https://"):
+            return storage_key
+            
         # This assumes the backend mounts the /uploads directory statically
-        return f"http://localhost:8000/uploads/{filename}"
+        return f"http://localhost:8000/uploads/{storage_key}"
