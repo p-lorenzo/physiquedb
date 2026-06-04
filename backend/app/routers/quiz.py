@@ -7,22 +7,26 @@ Handles quiz session initialisation and step progression.
 
 from __future__ import annotations
 
+import base64
 import os
 import secrets
+from io import BytesIO
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from PIL import Image
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.database import get_db_session
-from app.adapters.db_models import DBImage, DBUser, DBBfEstimate
+from app.adapters.db_models import DBBfEstimate, DBImage, DBUser
 from app.adapters.email import ConsoleEmailAdapter
 from app.adapters.storage import CloudflareR2Adapter, LocalStorageAdapter
-from app.domain.models import Gender, MuscleTier, EstimateSource
-from app.domain.ports import ImageStoragePort
+from app.adapters.vision import CloudflareVisionAdapter, OllamaVisionAdapter
+from app.domain.models import EstimateSource, Gender, MuscleTier
+from app.domain.ports import ImageAnalysisPort, ImageStoragePort
 
 router = APIRouter(prefix="/api/quiz", tags=["quiz"])
 
@@ -36,7 +40,13 @@ def get_storage_adapter() -> ImageStoragePort:
     return CloudflareR2Adapter()
 
 
-def get_email_adapter():
+def get_vision_adapter() -> ImageAnalysisPort:
+    if os.getenv("ENVIRONMENT") == "local":
+        return OllamaVisionAdapter()
+    return CloudflareVisionAdapter()
+
+
+def get_email_adapter_dep():
     return ConsoleEmailAdapter()
 
 
@@ -62,13 +72,28 @@ class QuizSessionResponse(BaseModel):
     total_steps: int = Field(description="Expected number of comparison steps")
     message: str
 
+
 class CatalogImage(BaseModel):
     image_id: UUID
     storage_key: str
     bf_value: float
 
+
 class EstimateRequest(BaseModel):
     bf_value: float = Field(..., ge=2.0, le=60.0)
+
+
+class QuizCompleteRequest(BaseModel):
+    """Payload to save everything at the end of the quiz."""
+
+    email: str
+    age: int
+    gender: Gender
+    height: float
+    weight: float
+    muscle_tier: MuscleTier
+    image_base64: str  # Optimized image from onboarding
+    bf_value: float
 
 
 # ── Endpoints ───────────────────────────────────────────
@@ -89,56 +114,147 @@ async def start_onboarding(
     weight: Annotated[float, Form(ge=30.0, le=300.0)],
     muscle_tier: Annotated[MuscleTier, Form()],
     image: Annotated[UploadFile, File()],
-    db: Annotated[AsyncSession, Depends(get_db_session)],
-    storage: Annotated[ImageStoragePort, Depends(get_storage_adapter)],
-    email_service: Annotated[ConsoleEmailAdapter, Depends(get_email_adapter)],
+    vision: Annotated[ImageAnalysisPort, Depends(get_vision_adapter)],
 ):
     """
-    Handle the initial onboarding: creates a pending user and uploads the physique image.
+    Validates and optimizes the image. Does NOT save anything yet.
+    Returns the optimized image as base64.
     """
-    # 1. Check or create pending user
-    result = await db.execute(select(DBUser).where(DBUser.email == email))
+    # 0. Optimize image (Resize & Compress)
+    try:
+        raw_data = await image.read()
+        with Image.open(BytesIO(raw_data)) as img:
+            if img.mode in ("RGBA", "P"):
+                img = img.convert("RGB")
+            max_size = 1280
+            if img.width > max_size or img.height > max_size:
+                img.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
+            buffer = BytesIO()
+            img.save(buffer, format="JPEG", quality=80, optimize=True)
+            image_data = buffer.getvalue()
+    except Exception as e:
+        raise HTTPException(
+            status_code=400, detail=f"Errore nel processare l'immagine: {str(e)}"
+        )
+
+    # 1. Validate image content with AI
+    is_valid, reason = await vision.validate_physique_image(image_data)
+
+    if not is_valid:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Immagine non valida: {reason}. Carica una foto a torso nudo per procedere.",
+        )
+
+    # 2. Return optimized image and confirmation
+    image_b64 = base64.b64encode(image_data).decode("utf-8")
+
+    return {
+        "status": "validated",
+        "optimized_image": f"data:image/jpeg;base64,{image_b64}",
+        "message": "Immagine validata con successo. Procedi col quiz.",
+    }
+
+
+@router.get("/catalog-query", response_model=list[CatalogImage])
+async def get_quiz_catalog_query(
+    gender: Gender,
+    muscle_tier: MuscleTier,
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    storage: Annotated[ImageStoragePort, Depends(get_storage_adapter)],
+):
+    """
+    Ritorna un catalogo di immagini basato sui parametri demografici,
+    senza richiedere un image_id pre-esistente.
+    """
+    stmt = (
+        select(DBImage, DBBfEstimate)
+        .join(DBBfEstimate, DBBfEstimate.image_id == DBImage.id)
+        .where(
+            DBImage.gender == gender,
+            DBImage.muscle_tier == muscle_tier,
+        )
+        .order_by(DBBfEstimate.bf_value.asc())
+    )
+
+    catalog_result = await db.execute(stmt)
+
+    catalog = []
+    seen_bfs = set()
+    for img, est in catalog_result.all():
+        if est.bf_value not in seen_bfs:
+            seen_bfs.add(est.bf_value)
+            url = await storage.get_image_url(img.storage_key)
+            catalog.append(
+                CatalogImage(image_id=img.id, storage_key=url, bf_value=est.bf_value)
+            )
+
+    return catalog
+
+
+@router.post("/complete", status_code=201)
+async def complete_quiz(
+    payload: QuizCompleteRequest,
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    storage: Annotated[ImageStoragePort, Depends(get_storage_adapter)],
+    email_service: Annotated[ConsoleEmailAdapter, Depends(get_email_adapter_dep)],
+):
+    """
+    Atomic persistence: creates User, uploads Image, and saves BF estimate.
+    """
+    # 1. Decode optimized image
+    try:
+        header, encoded = payload.image_base64.split(",", 1)
+        image_data = base64.b64decode(encoded)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Formato immagine non valido")
+
+    # 2. Check or create user
+    result = await db.execute(select(DBUser).where(DBUser.email == payload.email))
     db_user = result.scalar_one_or_none()
 
     if not db_user:
         verification_token = secrets.token_urlsafe(32)
         db_user = DBUser(
-            email=email,
+            email=payload.email,
             is_active=False,
             verification_token=verification_token,
         )
         db.add(db_user)
         await db.flush()
+        await email_service.send_verification_email(payload.email, verification_token)
 
-        # Send verification email (simulated)
-        await email_service.send_verification_email(email, verification_token)
-    elif db_user.is_active:
-        # If user exists and is active, we just proceed with the image upload
-        # (In a real app, we might want to check authentication here)
-        pass
-
-    # 2. Upload image to R2
-    image_data = await image.read()
+    # 3. Upload image to R2
     filename = f"{db_user.id}/{uuid4()}.jpg"
     storage_key = await storage.save_image(image_data, filename)
 
-    # 3. Create DB record for the image
+    # 4. Create DB record for the image
     db_image = DBImage(
         user_id=db_user.id,
         storage_key=storage_key,
-        age=age,
-        gender=gender,
-        height=height,
-        weight=weight,
-        muscle_tier=muscle_tier,
+        age=payload.age,
+        gender=payload.gender,
+        height=payload.height,
+        weight=payload.weight,
+        muscle_tier=payload.muscle_tier,
     )
     db.add(db_image)
+    await db.flush()
+
+    # 5. Save the BF estimate
+    estimate = DBBfEstimate(
+        image_id=db_image.id,
+        user_id=db_user.id,
+        bf_value=payload.bf_value,
+        source=EstimateSource.QUIZ,
+    )
+    db.add(estimate)
     await db.flush()
 
     return {
         "user_id": db_user.id,
         "image_id": db_image.id,
-        "message": "Onboarding completato. Controlla la tua mail per attivare l'account.",
+        "message": "Quiz completato con successo. Controlla la tua mail.",
     }
 
 
@@ -146,29 +262,29 @@ async def start_onboarding(
 async def get_quiz_image(
     image_id: UUID,
     db: Annotated[AsyncSession, Depends(get_db_session)],
-    storage: Annotated[ImageStoragePort, Depends(get_storage_adapter)]
+    storage: Annotated[ImageStoragePort, Depends(get_storage_adapter)],
 ):
     """
     Ritorna i dettagli dell'immagine target (quella caricata dall'utente).
     """
     result = await db.execute(select(DBImage).where(DBImage.id == image_id))
     target_image = result.scalar_one_or_none()
-    
+
     if not target_image:
-        from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="Immagine non trovata")
-        
+
     return CatalogImage(
         image_id=target_image.id,
         storage_key=await storage.get_image_url(target_image.storage_key),
-        bf_value=0.0
+        bf_value=0.0,
     )
+
 
 @router.get("/{image_id}/catalog", response_model=list[CatalogImage])
 async def get_quiz_catalog(
     image_id: UUID,
     db: Annotated[AsyncSession, Depends(get_db_session)],
-    storage: Annotated[ImageStoragePort, Depends(get_storage_adapter)]
+    storage: Annotated[ImageStoragePort, Depends(get_storage_adapter)],
 ):
     """
     Ritorna un catalogo di immagini per la binary search ordinate per BF stimate,
@@ -177,65 +293,59 @@ async def get_quiz_catalog(
     # 1. Recupera l'immagine originale per leggerne i parametri
     result = await db.execute(select(DBImage).where(DBImage.id == image_id))
     target_image = result.scalar_one_or_none()
-    
+
     if not target_image:
-        from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="Immagine non trovata")
-        
-    # 2. Cerca immagini fittizie compatibili (stesso gender e muscle_tier) 
-    # e che abbiano una stima. Evitiamo la stessa immagine target.
-    from sqlalchemy.orm import joinedload
+
+    # 2. Cerca immagini fittizie compatibili (stesso gender e muscle_tier)
     stmt = (
         select(DBImage, DBBfEstimate)
         .join(DBBfEstimate, DBBfEstimate.image_id == DBImage.id)
         .where(
             DBImage.gender == target_image.gender,
             DBImage.muscle_tier == target_image.muscle_tier,
-            DBImage.id != target_image.id
+            DBImage.id != target_image.id,
         )
         .order_by(DBBfEstimate.bf_value.asc())
     )
-    
+
     catalog_result = await db.execute(stmt)
-    
+
     catalog = []
-    # Use a set to prevent multiple images with the exact same BF to clutter the binary search
     seen_bfs = set()
     for img, est in catalog_result.all():
         if est.bf_value not in seen_bfs:
             seen_bfs.add(est.bf_value)
             url = await storage.get_image_url(img.storage_key)
-            catalog.append(CatalogImage(
-                image_id=img.id,
-                storage_key=url,
-                bf_value=est.bf_value
-            ))
-            
+            catalog.append(
+                CatalogImage(image_id=img.id, storage_key=url, bf_value=est.bf_value)
+            )
+
     return catalog
+
 
 @router.post("/{image_id}/estimate", status_code=201)
 async def submit_estimate(
     image_id: UUID,
     payload: EstimateRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)]
+    db: Annotated[AsyncSession, Depends(get_db_session)],
 ):
     """
     Salva la stima finale del Body Fat calcolata alla fine della binary search.
     """
     result = await db.execute(select(DBImage).where(DBImage.id == image_id))
     target_image = result.scalar_one_or_none()
-    
+
     if not target_image:
-        from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="Immagine non trovata")
-        
+
     estimate = DBBfEstimate(
         image_id=target_image.id,
         user_id=target_image.user_id,
         bf_value=payload.bf_value,
-        source=EstimateSource.QUIZ
+        source=EstimateSource.QUIZ,
     )
     db.add(estimate)
     await db.flush()
-    
+
     return {"message": "Stima salvata con successo", "estimate_id": estimate.id}
