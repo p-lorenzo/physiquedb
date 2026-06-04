@@ -10,7 +10,7 @@ function App() {
       <main className="flex-1 flex flex-col">
         <Routes>
           <Route path="/" element={<OnboardingPage />} />
-          <Route path="/quiz/:imageId" element={<QuizPage />} />
+          <Route path="/quiz" element={<QuizPage />} />
           <Route path="/result/:imageId" element={<ResultPage />} />
           <Route path="/verify" element={<VerifyPage />} />
         </Routes>

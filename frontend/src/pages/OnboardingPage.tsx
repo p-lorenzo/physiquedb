@@ -61,7 +61,13 @@ export default function OnboardingPage() {
       const res = await api.post("/api/quiz/onboarding", fd, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-      navigate(`/quiz/${res.data.image_id}`);
+      // Pass the optimized image and form data to the quiz
+      navigate("/quiz", {
+        state: {
+          onboardingData: formData,
+          optimizedImage: res.data.optimized_image,
+        },
+      });
     } catch (err: unknown) {
       console.error(err);
       if (axios.isAxiosError(err)) {

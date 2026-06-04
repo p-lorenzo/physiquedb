@@ -35,6 +35,20 @@ class ImageStoragePort(ABC):
         ...
 
 
+class ImageAnalysisPort(ABC):
+    """
+    Port for analyzing images using AI models to ensure they meet quality/content standards.
+    """
+
+    @abstractmethod
+    async def validate_physique_image(self, file_data: bytes) -> tuple[bool, str]:
+        """
+        Check if the image contains a person with a bare torso/legs.
+        Returns a tuple of (is_valid, reason).
+        """
+        ...
+
+
 class EmailPort(ABC):
     """
     Port for sending emails (verification, notifications, etc.).
