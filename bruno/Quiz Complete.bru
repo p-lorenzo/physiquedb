@@ -1,0 +1,24 @@
+meta {
+  name: Quiz Complete
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/quiz/complete
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "complete@example.com",
+    "age": 25,
+    "gender": "male",
+    "height": 180.5,
+    "weight": 75.0,
+    "muscle_tier": "intermediate",
+    "image_base64": "data:image/jpeg;base64,...",
+    "bf_value": 15.5
+  }
+}
