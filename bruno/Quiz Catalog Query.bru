@@ -1,0 +1,16 @@
+meta {
+  name: Quiz Catalog Query
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/quiz/catalog-query?gender=male&muscle_tier=intermediate
+  body: none
+  auth: none
+}
+
+query {
+  gender: male
+  muscle_tier: intermediate
+}

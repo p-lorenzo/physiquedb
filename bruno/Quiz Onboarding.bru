@@ -10,6 +10,11 @@ post {
   auth: none
 }
 
+docs {
+  Questo endpoint valida e ottimizza l'immagine tramite AI (LLaVA/Moondream).
+  Ritorna l'immagine ottimizzata in Base64 senza salvare nulla a DB.
+}
+
 body:multipart-form {
   email: onboarding@example.com
   age: 25
