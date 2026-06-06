@@ -228,7 +228,7 @@ async def seed_fixtures(
                     )
                 )
                 existing_res = await session.execute(existing_query)
-                if existing_res.scalar_one_or_none():
+                if existing_res.scalars().first() is not None:
                     print(
                         f"⏭️  Combinazione esistente: {combo['gender'].name}, {combo['bf']}% BF - Skip"
                     )
@@ -322,7 +322,7 @@ if __name__ == "__main__":
 
     # Argomenti per combo specifica
     parser.add_argument("--age", type=int, help="Età per combo specifica")
-    parser.add_argument("--bf", type=float, help="Body fat % per combo specifica")
+    parser.add_argument("--bf", type=float, help="Percentuale di Body Fat per combo specifica")
     parser.add_argument("--height", type=float, help="Altezza (cm) per combo specifica")
     parser.add_argument("--weight", type=float, help="Peso (kg) per combo specifica")
     parser.add_argument("--gender", type=str, choices=["m", "f"], help="Genere (m/f)")

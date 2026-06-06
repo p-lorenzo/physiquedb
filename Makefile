@@ -34,7 +34,7 @@ test:
 
 seed-db:
 	@echo "🌱 Esecuzione dello script di seeding sul database locale..."
-	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures.py"
+	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures.py --skip-ai"
 
 seed-test:
 	@echo "🌱 Esecuzione seeding di test (LIMIT=$(LIMIT))..."
