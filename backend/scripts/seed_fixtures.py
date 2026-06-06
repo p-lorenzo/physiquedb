@@ -25,14 +25,40 @@ UPLOADS_DIR = os.getenv("UPLOADS_DIR", DEFAULT_UPLOADS_DIR)
 
 
 def build_prompt(
-    gender: Gender, age: int, height: float, weight: float, bf: float, tier: MuscleTier
+    gender: Gender, age: int, height: float, weight: float, bf: float, tier: MuscleTier, image_id: str
 ) -> str:
     gender_str = "man" if gender == Gender.MALE else "woman"
+
+    BACKGROUNDS = [
+        "mirror selfie in a gym locker room",
+        "mirror selfie in a modern home bedroom",
+        "mirror selfie in a brightly lit bathroom",
+        "standing in a home gym area",
+        "mirror selfie in a minimalist living room",
+        "standing in front of a neutral gray wall",
+        "physique check photo in a fitness studio",
+        "mirror selfie in a hotel room",
+        "physique check in front of a full-length mirror"
+    ]
+
+    STYLES = [
+        "spontaneous amateur snapshot, physique update, like an online fitness community forum post on Reddit, r/progresspics, realistic lighting, non-professional photography",
+        "scientific body composition study photograph, clinical biometric reference image, front-facing documentary photography, neutral diagnostic lighting, unedited research paper figure"
+    ]
+
+    import hashlib
+    hash_val = int(hashlib.md5(image_id.encode()).hexdigest(), 16)
+    bg_idx = hash_val % len(BACKGROUNDS)
+    style_idx = (hash_val // len(BACKGROUNDS)) % len(STYLES)
+
+    background = BACKGROUNDS[bg_idx]
+    style = STYLES[style_idx]
+
     # Prompt ottimizzato per SDXL e RealVisXL
     base = (
         f"raw photo, extreme realistic, dslr, high quality, film grain, Fujifilm XT4. "
         f"full body shot, standing, head to toe, wide angle lens. "
-        f"A {age} years old {gender_str}, mirror selfie in a gym locker room."
+        f"A {age} years old {gender_str} with {bf}% body fat ({bf}% BF), {background}. {style}."
     )
 
     attire = (
@@ -330,6 +356,7 @@ async def seed_fixtures(
                     combo["w"],
                     combo["bf"],
                     combo["tier"],
+                    str(img_id),
                 )
                 print(
                     f"🎨 [{count + 1 + skipped}/{len(batch) + skipped}] Rendering AI per: {combo['gender'].name}, {combo['bf']}% BF...",
