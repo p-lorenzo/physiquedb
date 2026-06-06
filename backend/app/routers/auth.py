@@ -6,6 +6,7 @@ Handles user registration, login, and authenticated route dependencies.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated, ClassVar
 from uuid import UUID
 
@@ -16,13 +17,15 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.database import get_db_session
-from app.adapters.db_models import DBUser
+from app.adapters.db_models import DBUser, DBImage, DBBfEstimate
 from app.core.security import (
     create_access_token,
     decode_access_token,
     get_password_hash,
     verify_password,
 )
+from app.routers.quiz import get_storage_adapter
+from app.domain.ports import ImageStoragePort
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -62,6 +65,22 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserResponse
+
+
+class UserHistoryResponse(BaseModel):
+    """Response representing a history item for the authenticated user."""
+
+    estimate_id: UUID
+    bf_value: float
+    source: str
+    created_at: datetime
+    image_id: UUID
+    image_url: str
+    age: int
+    gender: str
+    height: float
+    weight: float
+    muscle_tier: str
 
 
 # ── Dependencies ────────────────────────────────────────
@@ -212,3 +231,41 @@ async def get_my_profile(
     Get the authenticated user's profile.
     """
     return current_user
+
+
+@router.get("/me/history", response_model=list[UserHistoryResponse])
+async def get_my_history(
+    current_user: Annotated[DBUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    storage: Annotated[ImageStoragePort, Depends(get_storage_adapter)],
+) -> list[dict[str, object]]:
+    """
+    Get the authenticated user's history of BF estimates and associated images.
+    """
+    stmt = (
+        select(DBBfEstimate, DBImage)
+        .join(DBImage, DBImage.id == DBBfEstimate.image_id)
+        .where(DBBfEstimate.user_id == current_user.id)
+        .order_by(DBBfEstimate.created_at.desc())
+    )
+    result = await db.execute(stmt)
+    rows = result.all()
+
+    history = []
+    for est, img in rows:
+        image_url = await storage.get_image_url(img.storage_key)
+        history.append({
+            "estimate_id": est.id,
+            "bf_value": est.bf_value,
+            "source": est.source,
+            "created_at": est.created_at,
+            "image_id": img.id,
+            "image_url": image_url,
+            "age": img.age,
+            "gender": img.gender,
+            "height": img.height,
+            "weight": img.weight,
+            "muscle_tier": img.muscle_tier,
+        })
+    return history
+

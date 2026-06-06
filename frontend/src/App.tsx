@@ -1,10 +1,30 @@
+import { useEffect } from "react";
 import { Routes, Route } from "react-router-dom";
 import OnboardingPage from "./pages/OnboardingPage";
 import QuizPage from "./pages/QuizPage";
 import ResultPage from "./pages/ResultPage";
 import VerifyPage from "./pages/VerifyPage";
+import LoginPage from "./pages/LoginPage";
+import DashboardPage from "./pages/DashboardPage";
+import ProtectedRoute from "./components/ProtectedRoute";
+import { useAuthStore } from "./lib/authStore";
 
 function App() {
+  const initialize = useAuthStore((state) => state.initialize);
+  const isLoading = useAuthStore((state) => state.isLoading);
+
+  useEffect(() => {
+    initialize();
+  }, [initialize]);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-neutral-950">
+        <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-neutral-950 text-neutral-50 flex flex-col font-sans">
       <main className="flex-1 flex flex-col">
@@ -13,6 +33,15 @@ function App() {
           <Route path="/quiz" element={<QuizPage />} />
           <Route path="/result/:imageId" element={<ResultPage />} />
           <Route path="/verify" element={<VerifyPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route 
+            path="/dashboard" 
+            element={
+              <ProtectedRoute>
+                <DashboardPage />
+              </ProtectedRoute>
+            } 
+          />
         </Routes>
       </main>
     </div>
@@ -20,3 +49,4 @@ function App() {
 }
 
 export default App;
+

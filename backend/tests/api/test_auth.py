@@ -110,3 +110,62 @@ async def test_auth_me_protected_route(async_client: AsyncClient, db_session: As
     # Chiamata senza token (Fallimento 401)
     unauth_response = await async_client.get("/api/auth/me")
     assert unauth_response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_get_my_history(async_client: AsyncClient, db_session: AsyncSession):
+    """Verifica il recupero dello storico stime dell'utente autenticato."""
+    # 1. Registrazione e attivazione utente
+    email = "history_user@example.com"
+    await async_client.post(
+        "/api/auth/register",
+        json={"email": email, "password": "securepassword123"}
+    )
+    await db_session.execute(text(f"UPDATE users SET is_active = true WHERE email = '{email}'"))
+    await db_session.commit()
+    
+    # Login per ottenere il token
+    login_response = await async_client.post(
+        "/api/auth/login",
+        data={"username": email, "password": "securepassword123"}
+    )
+    token = login_response.json()["access_token"]
+    user_id = login_response.json()["user"]["id"]
+    
+    # 2. Creazione record fittizi nel DB
+    from app.adapters.db_models import DBImage, DBBfEstimate
+    from app.domain.models import EstimateSource, Gender, MuscleTier
+    
+    image = DBImage(
+        id="d3b07384-d113-4e4e-862d-0b73059ef8c8",
+        user_id=user_id,
+        storage_key="test/key.jpg",
+        age=25,
+        gender=Gender.MALE,
+        muscle_tier=MuscleTier.INTERMEDIATE,
+        height=180.0,
+        weight=80.0
+    )
+    db_session.add(image)
+    await db_session.flush()
+    
+    estimate = DBBfEstimate(
+        image_id=image.id,
+        user_id=user_id,
+        bf_value=12.5,
+        source=EstimateSource.QUIZ
+    )
+    db_session.add(estimate)
+    await db_session.commit()
+    
+    # 3. Chiamata all'endpoint di storico
+    response = await async_client.get(
+        "/api/auth/me/history",
+        headers={"Authorization": f"Bearer {token}"}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 1
+    assert data[0]["bf_value"] == 12.5
+    assert "image_url" in data[0]
+

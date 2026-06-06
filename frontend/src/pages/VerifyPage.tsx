@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Lock, CheckCircle2, ChevronRight, Loader2 } from "lucide-react";
+import api from "@/lib/api";
+import { useAuthStore } from "@/lib/authStore";
 import axios from "axios";
 
 export default function VerifyPage() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
+  const login = useAuthStore((state) => state.login);
   
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -38,10 +41,17 @@ export default function VerifyPage() {
     setError("");
     
     try {
-      await axios.post("/api/auth/activate", {
+      // 1. Activate the user via verification token
+      const activateRes = await api.post("/api/auth/activate", {
         token: token,
         password: password
       });
+      
+      const activatedUser = activateRes.data;
+      
+      // 2. Perform auto-login to create a session immediately
+      await login(activatedUser.email, password);
+      
       setSuccess(true);
     } catch (err: unknown) {
       console.error(err);
@@ -64,10 +74,10 @@ export default function VerifyPage() {
           </div>
           <h2 className="text-3xl font-bold text-white mb-2">Account Attivato!</h2>
           <p className="text-neutral-400 mb-8">
-            La tua registrazione è completa. Ora puoi effettuare il login e accedere al tuo profilo.
+            La tua registrazione è completa ed è stato effettuato l'accesso automatico. Ora puoi accedere alla tua dashboard personale e visualizzare la tua stima del Body Fat.
           </p>
-          <a href="/" className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-neutral-800 hover:bg-neutral-700 text-white rounded-xl font-medium transition-colors">
-            Vai al Login <ChevronRight className="w-5 h-5" />
+          <a href="/dashboard" className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-medium transition-colors w-full">
+            Vai alla Dashboard <ChevronRight className="w-5 h-5" />
           </a>
         </div>
       </div>
@@ -131,3 +141,4 @@ export default function VerifyPage() {
     </div>
   );
 }
+
