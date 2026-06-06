@@ -1,6 +1,5 @@
 import argparse
 import asyncio
-import base64
 import os
 import sys
 import time
@@ -15,8 +14,8 @@ from app.adapters.db_models import Base, DBBfEstimate, DBImage, DBUser
 from app.domain.models import EstimateSource, Gender, MuscleTier
 
 # --- CONFIGURATION ---
-SD_API_URL = os.getenv("SD_API_URL", "http://127.0.0.1:7860/sdapi/v1/txt2img")
-# Default to backend/uploads relative to this script
+# Porta predefinita di ComfyUI è 8188
+COMFY_API_URL = os.getenv("COMFY_API_URL", "http://127.0.0.1:8188")
 DEFAULT_UPLOADS_DIR = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "uploads")
 )
@@ -29,14 +28,13 @@ def build_prompt(
     gender: Gender, age: int, height: float, weight: float, bf: float, tier: MuscleTier
 ) -> str:
     gender_str = "man" if gender == Gender.MALE else "woman"
-    # Aggiungiamo termini per forzare il full body e inquadratura ampia
+    # Prompt ottimizzato per SDXL e RealVisXL
     base = (
-        f"raw photo, extreme realistic, 8k uhd, dslr, high quality, film grain, Fujifilm XT4. "
+        f"raw photo, extreme realistic, dslr, high quality, film grain, Fujifilm XT4. "
         f"full body shot, standing, head to toe, wide angle lens. "
-        f"A {age} years old {gender_str}, mirror selfie in a gym locker room. "
+        f"A {age} years old {gender_str}, mirror selfie in a gym locker room."
     )
 
-    # Definizione dell'abbigliamento per evitare magliette generiche
     attire = (
         "shirtless, topless, muscular torso, wearing gym shorts"
         if gender == Gender.MALE
@@ -82,7 +80,7 @@ async def generate_and_save_image(
 ) -> str:
     os.makedirs(output_dir, exist_ok=True)
 
-    # Negative prompt forzato per evitare primi piani e tagli su testa/piedi
+    # Negative prompt per SDXL
     negative_prompt = (
         "face close up, headshot, portrait, cropped head, cropped feet, "
         "shirt, tshirt, clothing on torso, (extra limbs), (deformed hands), (extra fingers), "
@@ -91,35 +89,120 @@ async def generate_and_save_image(
         "illustration, 3d render, cartoon, anime, doll"
     )
 
+    # Workflow API di ComfyUI ottimizzato per RealVisXL Lightning (6 step, CFG 2.0)
+    # Genera nativamente a 768x1152 (verticale ideale per SDXL full-body)
+    workflow = {
+        "1": {
+            "class_type": "CheckpointLoaderSimple",
+            "inputs": {
+                "ckpt_name": "RealVisXL_V4.0_Lightning.safetensors"
+            }
+        },
+        "2": {
+            "class_type": "EmptyLatentImage",
+            "inputs": {
+                "width": 768,
+                "height": 1152,
+                "batch_size": 1
+            }
+        },
+        "3": {
+            "class_type": "CLIPTextEncode",
+            "inputs": {
+                "clip": ["1", 1],
+                "text": prompt
+            }
+        },
+        "4": {
+            "class_type": "CLIPTextEncode",
+            "inputs": {
+                "clip": ["1", 1],
+                "text": negative_prompt
+            }
+        },
+        "5": {
+            "class_type": "KSampler",
+            "inputs": {
+                "seed": int(time.time() * 1000) % 1125899906842624,
+                "steps": 6,          # RealVisXL Lightning richiede 4-8 step
+                "cfg": 2.0,           # CFG ideale per Lightning (non superare 2.0 per evitare bruciature)
+                "sampler_name": "dpmpp_sde",
+                "scheduler": "sgm_uniform",
+                "denoise": 1.0,
+                "model": ["1", 0],
+                "positive": ["3", 0],
+                "negative": ["4", 0],
+                "latent_image": ["2", 0]
+            }
+        },
+        "6": {
+            "class_type": "VAEDecode",
+            "inputs": {
+                "samples": ["5", 0],
+                "vae": ["1", 2]
+            }
+        },
+        "7": {
+            "class_type": "SaveImage",
+            "inputs": {
+                "filename_prefix": f"PhysiqueDB_{image_id}",
+                "images": ["6", 0]
+            }
+        }
+    }
+
+    client_id = str(uuid4())
     payload = {
-        "prompt": prompt,
-        "negative_prompt": negative_prompt,
-        "steps": 35,  # Più step per maggiore dettaglio
-        "width": 512,
-        "height": 768,
-        "cfg_scale": 7.5,
-        "sampler_name": "DPM++ 2M SDE Karras",  # Sampler di qualità superiore per realismo
-        # Hires. fix: raddoppia la risoluzione e corregge piccoli errori anatomici
-        "enable_hr": True,
-        "denoising_strength": 0.45,
-        "hr_scale": 2,
-        "hr_upscaler": "R-ESRGAN 4x+",
+        "prompt": workflow,
+        "client_id": client_id
     }
 
     async with httpx.AsyncClient() as client:
-        # Aumentiamo ulteriormente il timeout perché Hires fix richiede tempo
-        response = await client.post(SD_API_URL, json=payload, timeout=300)
+        # 1. Invio del workflow a ComfyUI
+        response = await client.post(f"{COMFY_API_URL}/prompt", json=payload, timeout=30)
         response.raise_for_status()
-        r = response.json()
+        prompt_data = response.json()
+        prompt_id = prompt_data["prompt_id"]
 
-    image_bytes = base64.b64decode(r["images"][0])
-    filename = f"{image_id}.png"
-    filepath = os.path.join(output_dir, filename)
+        # 2. Polling dell'endpoint /history per attendere il completamento della generazione
+        filename = None
+        while True:
+            await asyncio.sleep(1)
+            history_response = await client.get(f"{COMFY_API_URL}/history/{prompt_id}")
+            history_response.raise_for_status()
+            history = history_response.json()
+            
+            # Se la chiave prompt_id appare nell'history, l'elaborazione è completata
+            if prompt_id in history:
+                outputs = history[prompt_id].get("outputs", {})
+                save_node_output = outputs.get("7", {})  # Il nostro SaveImage è il nodo "7"
+                if "images" in save_node_output:
+                    image_info = save_node_output["images"][0]
+                    filename = image_info["filename"]
+                break
+
+        if not filename:
+            raise RuntimeError("Nessuna immagine restituita da ComfyUI")
+
+        # 3. Download dell'immagine generata dall'endpoint /view
+        view_params = {
+            "filename": filename,
+            "subfolder": "",
+            "type": "output"
+        }
+        image_response = await client.get(f"{COMFY_API_URL}/view", params=view_params, timeout=60)
+        image_response.raise_for_status()
+        image_bytes = image_response.read()
+
+    # Salva localmente il file finale
+    filename_local = f"{image_id}.png"
+    filepath = os.path.join(output_dir, filename_local)
 
     with open(filepath, "wb") as f:
         f.write(image_bytes)
 
-    return filename
+    return filename_local
+
 
 
 # --- SEEDING LOGIC ---
@@ -228,7 +311,7 @@ async def seed_fixtures(
                     )
                 )
                 existing_res = await session.execute(existing_query)
-                if existing_res.scalars().first() is not None:
+                if existing_res.first() is not None:
                     print(
                         f"⏭️  Combinazione esistente: {combo['gender'].name}, {combo['bf']}% BF - Skip"
                     )

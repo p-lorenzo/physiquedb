@@ -45,7 +45,7 @@ export default function DashboardPage() {
         setError("");
         const res = await api.get("/api/auth/me/history");
         setHistory(res.data);
-      } catch (err: any) {
+      } catch (err) {
         console.error(err);
         setError("Impossibile caricare lo storico delle stime.");
       } finally {
