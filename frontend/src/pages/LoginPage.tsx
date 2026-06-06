@@ -20,10 +20,11 @@ export default function LoginPage() {
     try {
       await login(email, password);
       navigate("/dashboard");
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
+      const axiosError = err as { response?: { data?: { detail?: string } } };
       setError(
-        err.response?.data?.detail || "Credenziali non valide. Riprova."
+        axiosError.response?.data?.detail || "Credenziali non valide. Riprova."
       );
     } finally {
       setIsLoading(false);

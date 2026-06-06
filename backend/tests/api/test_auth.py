@@ -133,12 +133,16 @@ async def test_get_my_history(async_client: AsyncClient, db_session: AsyncSessio
     user_id = login_response.json()["user"]["id"]
     
     # 2. Creazione record fittizi nel DB
+    import uuid
     from app.adapters.db_models import DBImage, DBBfEstimate
     from app.domain.models import EstimateSource, Gender, MuscleTier
     
+    image_uuid = uuid.UUID("d3b07384-d113-4e4e-862d-0b73059ef8c8")
+    user_uuid = uuid.UUID(user_id) if isinstance(user_id, str) else user_id
+
     image = DBImage(
-        id="d3b07384-d113-4e4e-862d-0b73059ef8c8",
-        user_id=user_id,
+        id=image_uuid,
+        user_id=user_uuid,
         storage_key="test/key.jpg",
         age=25,
         gender=Gender.MALE,
@@ -151,7 +155,7 @@ async def test_get_my_history(async_client: AsyncClient, db_session: AsyncSessio
     
     estimate = DBBfEstimate(
         image_id=image.id,
-        user_id=user_id,
+        user_id=user_uuid,
         bf_value=12.5,
         source=EstimateSource.QUIZ
     )

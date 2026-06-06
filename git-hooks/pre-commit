@@ -1,0 +1,24 @@
+#!/bin/bash
+set -e
+
+# Ensure common paths are in the PATH variable
+export PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+
+echo "🔍 Running pre-commit hooks..."
+
+# 1. Frontend Lint
+echo "🖥️  Running frontend linter..."
+if ! npm run --prefix frontend lint; then
+    echo "❌ Frontend linting failed. Please fix the errors before committing."
+    exit 1
+fi
+
+# 2. Backend Tests
+echo "🐍 Running backend tests..."
+if ! make test; then
+    echo "❌ Backend tests failed. Please fix the errors before committing."
+    exit 1
+fi
+
+echo "✅ Pre-commit hooks passed successfully!"
+exit 0
