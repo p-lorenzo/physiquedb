@@ -1,4 +1,4 @@
-.PHONY: up-local up-staging recreate-db recreate-staging-db test seed-db seed-staging-db
+.PHONY: up-local up-staging recreate-db recreate-staging-db test seed-db seed-test seed-staging-db
 
 up-local:
 	@echo "Avvio ambiente LOCALE (DB Docker, Backend & Frontend su Host)..."
@@ -18,9 +18,11 @@ up-staging:
 		wait"
 
 recreate-db:
-	@echo "⚠️  Distruzione del database locale e del volume associato..."
+	@echo "⚠️  Distruzione del database locale, del volume associato e degli upload..."
 	docker compose down -v
-	@echo "✅ Database rimosso. Al prossimo avvio (make up-local), le tabelle verranno ricreate vuote!"
+	rm -rf backend/uploads/*
+	touch backend/uploads/.gitkeep
+	@echo "✅ Ambiente locale ripulito. Al prossimo avvio (make up-local), le tabelle verranno ricreate vuote!"
 
 recreate-staging-db:
 	@echo "⚠️  Attenzione: Questo cancellerà tutte le tabelle nel database remoto di STAGING (Neon)!"
@@ -33,6 +35,10 @@ test:
 seed-db:
 	@echo "🌱 Esecuzione dello script di seeding sul database locale..."
 	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures.py"
+
+seed-test:
+	@echo "🌱 Esecuzione seeding di test (LIMIT=$(LIMIT))..."
+	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures.py --limit $(or $(LIMIT),5)"
 
 seed-staging-db:
 	@echo "🌱 Esecuzione dello script di seeding sul database di STAGING..."
