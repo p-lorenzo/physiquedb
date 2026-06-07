@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
-  LogOut,
   Plus,
   Calendar,
   Scale,
@@ -15,7 +14,6 @@ import {
   HelpCircle,
 } from "lucide-react";
 import api from "@/lib/api";
-import { useAuthStore } from "@/lib/authStore";
 
 interface HistoryItem {
   estimate_id: string;
@@ -32,8 +30,6 @@ interface HistoryItem {
 }
 
 export default function DashboardPage() {
-  const navigate = useNavigate();
-  const { user, logout } = useAuthStore();
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -55,11 +51,6 @@ export default function DashboardPage() {
 
     fetchHistory();
   }, []);
-
-  const handleLogout = () => {
-    logout();
-    navigate("/login");
-  };
 
   const getMuscleTierLabel = (tier: string) => {
     const labels: Record<string, string> = {
@@ -90,33 +81,7 @@ export default function DashboardPage() {
 
   return (
     <div className="flex-1 min-h-screen bg-neutral-950 text-neutral-200">
-      {/* Upper Navigation Bar */}
-      <header className="border-b border-neutral-900 bg-neutral-900/20 backdrop-blur-md sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-400 flex items-center justify-center font-bold text-neutral-950 shadow-md">
-              P
-            </span>
-            <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-emerald-400 to-cyan-400">
-              PhysiqueDB
-            </span>
-          </div>
 
-          <div className="flex items-center gap-4">
-            <div className="hidden sm:flex flex-col text-right">
-              <span className="text-xs text-neutral-400">Acceduto come</span>
-              <span className="text-sm font-medium text-neutral-200">{user?.email}</span>
-            </div>
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-neutral-300 hover:text-white text-sm transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
-              <span className="hidden sm:inline">Logout</span>
-            </button>
-          </div>
-        </div>
-      </header>
 
       <main className="max-w-6xl mx-auto px-6 py-10">
         {/* Welcome Section */}

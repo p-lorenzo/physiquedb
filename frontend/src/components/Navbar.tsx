@@ -1,0 +1,54 @@
+import { Link, useNavigate } from "react-router-dom";
+import { LogOut, LogIn } from "lucide-react";
+import { useAuthStore } from "@/lib/authStore";
+
+export default function Navbar() {
+  const { user, logout } = useAuthStore();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate("/login");
+  };
+
+  return (
+    <header className="border-b border-neutral-900 bg-neutral-900/20 backdrop-blur-md sticky top-0 z-50">
+      <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+        <Link to="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
+          <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-400 flex items-center justify-center font-bold text-neutral-950 shadow-md">
+            P
+          </span>
+          <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-emerald-400 to-cyan-400">
+            PhysiqueDB
+          </span>
+        </Link>
+
+        <div className="flex items-center gap-4">
+          {user ? (
+            <>
+              <div className="hidden sm:flex flex-col text-right">
+                <span className="text-xs text-neutral-400">Acceduto come</span>
+                <span className="text-sm font-medium text-neutral-200">{user.email}</span>
+              </div>
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-neutral-300 hover:text-white text-sm transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+                <span className="hidden sm:inline">Logout</span>
+              </button>
+            </>
+          ) : (
+            <Link
+              to="/login"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-neutral-300 hover:text-white text-sm transition-colors"
+            >
+              <LogIn className="w-4 h-4" />
+              <span className="hidden sm:inline">Login</span>
+            </Link>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
