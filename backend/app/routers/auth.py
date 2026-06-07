@@ -324,3 +324,29 @@ async def get_my_history(
         })
     return history
 
+
+@router.delete("/me/history/{image_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_history_item(
+    image_id: UUID,
+    current_user: Annotated[DBUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+):
+    """
+    Delete a specific image from the user's history.
+    Cascade deletes associated DBBfEstimate records automatically.
+    The physical file on S3/Cloudflare will be deleted later by the cron job.
+    """
+    result = await db.execute(
+        select(DBImage).where(DBImage.id == image_id, DBImage.user_id == current_user.id)
+    )
+    db_image = result.scalar_one_or_none()
+
+    if not db_image:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Immagine non trovata o non autorizzato."
+        )
+
+    await db.delete(db_image)
+    await db.flush()
+    return None

@@ -12,6 +12,7 @@ import {
   Loader2,
   AlertCircle,
   HelpCircle,
+  Trash2,
 } from "lucide-react";
 import api from "@/lib/api";
 
@@ -51,6 +52,18 @@ export default function DashboardPage() {
 
     fetchHistory();
   }, []);
+
+  const handleDelete = async (imageId: string) => {
+    if (!window.confirm("Sei sicuro di voler eliminare questa stima? L'operazione è irreversibile.")) return;
+    
+    try {
+      await api.delete(`/api/auth/me/history/${imageId}`);
+      setHistory((prev) => prev.filter((item) => item.image_id !== imageId));
+    } catch (err) {
+      console.error(err);
+      setError("Errore durante l'eliminazione della stima.");
+    }
+  };
 
   const getMuscleTierLabel = (tier: string) => {
     const labels: Record<string, string> = {
@@ -141,7 +154,7 @@ export default function DashboardPage() {
             {history.map((item) => (
               <div
                 key={item.estimate_id}
-                className="bg-neutral-900/30 backdrop-blur-xl border border-neutral-900 hover:border-neutral-800 rounded-3xl overflow-hidden flex flex-col md:flex-row transition-all shadow-xl group"
+                className="bg-neutral-900/30 backdrop-blur-xl border border-neutral-900 hover:border-neutral-800 rounded-3xl overflow-hidden flex flex-col md:flex-row transition-all shadow-xl group relative"
               >
                 {/* Physical Photo section */}
                 <div className="md:w-2/5 relative h-64 md:h-auto bg-neutral-950 overflow-hidden min-h-[220px]">
@@ -173,6 +186,15 @@ export default function DashboardPage() {
                         {item.source}
                       </span>
                     </div>
+
+                    {/* Delete button (absolute positioned top right) */}
+                    <button
+                      onClick={() => handleDelete(item.image_id)}
+                      className="absolute top-4 right-4 p-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 rounded-full transition-colors z-10"
+                      title="Elimina stima"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
 
                     {/* BF Display */}
                     <div className="mb-6 hidden md:block">
