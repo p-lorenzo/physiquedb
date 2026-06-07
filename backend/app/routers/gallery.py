@@ -276,6 +276,6 @@ async def submit_vote(
         source=EstimateSource.COMMUNITY_VOTE
     )
     db.add(new_estimate)
-    await db.flush()
+    await db.commit()
 
     return {"message": "Voto salvato con successo", "estimate_id": new_estimate.id}
