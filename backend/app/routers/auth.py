@@ -17,7 +17,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.database import get_db_session
-from app.adapters.db_models import DBUser, DBImage, DBBfEstimate
+from app.adapters.db_models import DBUser, DBImage, DBBfEstimate, DBPendingQuiz
+from app.domain.models import EstimateSource
 from app.core.security import (
     create_access_token,
     decode_access_token,
@@ -243,6 +244,34 @@ async def activate_account(
     db_user.hashed_password = get_password_hash(payload.password)
     db_user.is_active = True
     db_user.verification_token = None  # Burn the token
+
+    # Convert all pending quizzes for this user
+    pending_quizzes_result = await db.execute(
+        select(DBPendingQuiz).where(DBPendingQuiz.user_id == db_user.id)
+    )
+    pending_quizzes = pending_quizzes_result.scalars().all()
+
+    for pending in pending_quizzes:
+        db_image = DBImage(
+            user_id=db_user.id,
+            storage_key=pending.storage_key,
+            age=pending.age,
+            gender=pending.gender,
+            height=pending.height,
+            weight=pending.weight,
+            muscle_tier=pending.muscle_tier,
+        )
+        db.add(db_image)
+        await db.flush()  # To get db_image.id
+
+        estimate = DBBfEstimate(
+            image_id=db_image.id,
+            user_id=db_user.id,
+            bf_value=pending.estimated_bf,
+            source=EstimateSource.QUIZ,
+        )
+        db.add(estimate)
+        await db.delete(pending)
 
     await db.flush()
 
