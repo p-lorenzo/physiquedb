@@ -351,3 +351,70 @@ async def delete_history_item(
     await db.delete(db_image)
     await db.flush()
     return None
+
+
+@router.get("/me/votes", response_model=list[UserHistoryResponse])
+async def get_my_votes(
+    current_user: Annotated[DBUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    storage: Annotated[ImageStoragePort, Depends(get_storage_adapter)],
+) -> list[dict[str, object]]:
+    """
+    Get the authenticated user's history of community votes.
+    """
+    stmt = (
+        select(DBBfEstimate, DBImage)
+        .join(DBImage, DBImage.id == DBBfEstimate.image_id)
+        .where(DBBfEstimate.user_id == current_user.id)
+        .where(DBBfEstimate.source == EstimateSource.COMMUNITY_VOTE)
+        .order_by(DBBfEstimate.created_at.desc())
+    )
+    result = await db.execute(stmt)
+    rows = result.all()
+
+    history = []
+    for est, img in rows:
+        image_url = await storage.get_image_url(img.storage_key)
+        history.append({
+            "estimate_id": est.id,
+            "bf_value": est.bf_value,
+            "source": est.source,
+            "created_at": est.created_at,
+            "image_id": img.id,
+            "image_url": image_url,
+            "age": img.age,
+            "gender": img.gender,
+            "height": img.height,
+            "weight": img.weight,
+            "muscle_tier": img.muscle_tier,
+        })
+    return history
+
+
+@router.delete("/me/votes/{estimate_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_vote(
+    estimate_id: UUID,
+    current_user: Annotated[DBUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+):
+    """
+    Delete a specific community vote made by the user.
+    """
+    result = await db.execute(
+        select(DBBfEstimate).where(
+            DBBfEstimate.id == estimate_id,
+            DBBfEstimate.user_id == current_user.id,
+            DBBfEstimate.source == EstimateSource.COMMUNITY_VOTE
+        )
+    )
+    db_estimate = result.scalar_one_or_none()
+
+    if not db_estimate:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Voto non trovato o non autorizzato."
+        )
+
+    await db.delete(db_estimate)
+    await db.flush()
+    return None
