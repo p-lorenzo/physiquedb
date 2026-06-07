@@ -349,7 +349,7 @@ async def delete_history_item(
         )
 
     await db.delete(db_image)
-    await db.flush()
+    await db.commit()
     return None
 
 
@@ -416,5 +416,5 @@ async def delete_vote(
         )
 
     await db.delete(db_estimate)
-    await db.flush()
+    await db.commit()
     return None
