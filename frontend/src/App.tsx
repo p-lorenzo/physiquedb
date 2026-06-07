@@ -7,6 +7,7 @@ import VerifyPage from "./pages/VerifyPage";
 import LoginPage from "./pages/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
 import ProtectedRoute from "./components/ProtectedRoute";
+import Navbar from "./components/Navbar";
 import { useAuthStore } from "./lib/authStore";
 
 function App() {
@@ -27,6 +28,7 @@ function App() {
 
   return (
     <div className="min-h-screen bg-neutral-950 text-neutral-50 flex flex-col font-sans">
+      <Navbar />
       <main className="flex-1 flex flex-col">
         <Routes>
           <Route path="/" element={<OnboardingPage />} />
