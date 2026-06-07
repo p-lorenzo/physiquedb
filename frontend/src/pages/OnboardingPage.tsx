@@ -8,6 +8,7 @@ import {
   Dumbbell,
   Scale,
   Ruler,
+  Mail,
 } from "lucide-react";
 import api from "@/lib/api";
 import axios from "axios";
@@ -147,7 +148,7 @@ export default function OnboardingPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider flex items-center gap-2">
-                  <User className="w-3.5 h-3.5" /> Email
+                  <Mail className="w-3.5 h-3.5" /> Email
                 </label>
                 <input
                   required
