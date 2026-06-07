@@ -1,13 +1,14 @@
 import { Link } from "react-router-dom";
 import {
   Sparkles,
-  Camera,
+  Calculator,
   Activity,
   Users,
   ChevronRight,
   TrendingUp,
   ShieldCheck,
-  Target
+  Target,
+  Database
 } from "lucide-react";
 
 export default function LandingPage() {
@@ -23,16 +24,16 @@ export default function LandingPage() {
         
         <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-neutral-900/50 border border-neutral-800 backdrop-blur-sm mb-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
           <Sparkles className="w-4 h-4 text-emerald-400" />
-          <span className="text-sm font-medium text-neutral-300">L'Intelligenza Artificiale incontra il Fitness</span>
+          <span className="text-sm font-medium text-neutral-300">Crowd-sourcing & Dati Statistici per il tuo Fitness</span>
         </div>
         
         <h1 className="text-5xl md:text-7xl font-extrabold text-white tracking-tight leading-tight mb-8 animate-in fade-in slide-in-from-bottom-6 duration-700 delay-100">
           Scopri il tuo Body Fat <br className="hidden md:block" />
-          con la potenza <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400">dell'IA e della Community</span>
+          con la potenza <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400">dei Dati e della Community</span>
         </h1>
         
         <p className="text-lg md:text-xl text-neutral-400 max-w-2xl mb-12 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-200">
-          PhysiqueDB è la piattaforma definitiva per stimare la tua percentuale di massa grassa, tracciare i tuoi progressi fisici e confrontarti anonimamente con migliaia di appassionati.
+          PhysiqueDB è un grande dataset collaborativo per stimare la percentuale di massa grassa tramite calcoli matematici, tracciare i tuoi progressi e sfruttare il parere di migliaia di appassionati per analisi statistiche sempre più accurate.
         </p>
         
         <div className="flex flex-col sm:flex-row items-center gap-4 animate-in fade-in slide-in-from-bottom-10 duration-700 delay-300">
@@ -40,7 +41,7 @@ export default function LandingPage() {
             to="/quiz"
             className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-neutral-950 font-bold text-lg hover:shadow-xl hover:shadow-emerald-500/20 transition-all hover:scale-105 active:scale-95"
           >
-            Fai il Quiz Ora
+            Inizia il Calcolo
             <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
           </Link>
           <Link
@@ -57,40 +58,40 @@ export default function LandingPage() {
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-3xl md:text-5xl font-bold text-white mb-4">Come Funziona PhysiqueDB?</h2>
-            <p className="text-neutral-400 text-lg">Un ecosistema completo per il tracciamento della tua composizione corporea.</p>
+            <p className="text-neutral-400 text-lg">Un ecosistema statistico e crowd-sourced per il tracking corporeo.</p>
           </div>
 
           <div className="grid md:grid-cols-3 gap-8">
             {/* Feature 1 */}
             <div className="bg-neutral-950/50 backdrop-blur-xl border border-neutral-800 rounded-3xl p-8 hover:-translate-y-2 hover:shadow-2xl hover:border-emerald-500/30 transition-all duration-300 group">
               <div className="w-14 h-14 bg-emerald-500/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                <Camera className="w-7 h-7 text-emerald-400" />
+                <Calculator className="w-7 h-7 text-emerald-400" />
               </div>
-              <h3 className="text-xl font-bold text-white mb-3">AI Quiz Istantaneo</h3>
+              <h3 className="text-xl font-bold text-white mb-3">Calcolo Matematico Rapido</h3>
               <p className="text-neutral-400 leading-relaxed">
-                Carica una tua foto frontale e inserisci pochi dati (altezza, peso, età). Il nostro algoritmo IA analizzerà l'immagine restituendoti una stima accurata del tuo Body Fat in pochi secondi.
+                Inserisci pochi dati chiave (altezza, peso, età e livello muscolare). Il nostro modello sfrutta calcoli statistici per fornirti subito una stima di base teorica del tuo Body Fat attuale.
               </p>
             </div>
 
             {/* Feature 2 */}
-            <div className="bg-neutral-950/50 backdrop-blur-xl border border-neutral-800 rounded-3xl p-8 hover:-translate-y-2 hover:shadow-2xl hover:cyan-500/30 hover:border-cyan-500/30 transition-all duration-300 group">
+            <div className="bg-neutral-950/50 backdrop-blur-xl border border-neutral-800 rounded-3xl p-8 hover:-translate-y-2 hover:shadow-2xl hover:border-cyan-500/30 transition-all duration-300 group">
               <div className="w-14 h-14 bg-cyan-500/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                 <Users className="w-7 h-7 text-cyan-400" />
               </div>
-              <h3 className="text-xl font-bold text-white mb-3">Saggezza della Community</h3>
+              <h3 className="text-xl font-bold text-white mb-3">La Saggezza del Crowd-Sourcing</h3>
               <p className="text-neutral-400 leading-relaxed">
-                Nessuna IA è perfetta da sola. Accedi alla Galleria pubblica e ricevi i voti di altri utenti. Scopri la stima "Consensus" calcolata dinamicamente su una base di centinaia di pareri esperti.
+                Il calcolo teorico non basta da solo. Pubblicando anonimamente la tua foto in Galleria, riceverai i voti visivi degli altri utenti per ottenere un "Consensus" aggregato molto più veritiero.
               </p>
             </div>
 
             {/* Feature 3 */}
             <div className="bg-neutral-950/50 backdrop-blur-xl border border-neutral-800 rounded-3xl p-8 hover:-translate-y-2 hover:shadow-2xl hover:border-emerald-500/30 transition-all duration-300 group">
               <div className="w-14 h-14 bg-emerald-500/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                <TrendingUp className="w-7 h-7 text-emerald-400" />
+                <Database className="w-7 h-7 text-emerald-400" />
               </div>
-              <h3 className="text-xl font-bold text-white mb-3">Dashboard Progressi</h3>
+              <h3 className="text-xl font-bold text-white mb-3">Dataset Statistico</h3>
               <p className="text-neutral-400 leading-relaxed">
-                Mantieni uno storico visivo e matematico di tutte le tue stime nel tempo. Osserva come il tuo fisico cambia e traccia il tuo percorso verso i tuoi obiettivi di composizione corporea.
+                Le tue foto e i dati anonimizzati contribuiscono a costruire uno dei più grandi dataset liberi sui fisici e body fat, consentendo di studiare trend e perfezionare modelli statistici sul fitness.
               </p>
             </div>
           </div>
@@ -103,22 +104,22 @@ export default function LandingPage() {
           <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-500/5 blur-[80px] rounded-full pointer-events-none" />
           
           <div className="flex-1 space-y-6 z-10">
-            <h2 className="text-3xl md:text-4xl font-bold text-white">Privacy e Anonimato al Primo Posto</h2>
+            <h2 className="text-3xl md:text-4xl font-bold text-white">Privacy Assoluta sui tuoi Dati</h2>
             <p className="text-neutral-400 text-lg leading-relaxed">
-              Sappiamo che le foto del tuo fisico sono personali. Nella Galleria di PhysiqueDB i volti possono essere tagliati, e <strong>le immagini sono completamente disconnesse dal tuo nome o dalla tua email</strong>. Gli altri utenti possono votare la tua % di massa grassa, ma nessuno saprà che sei tu.
+              Sappiamo che le foto del tuo fisico sono personali. Le immagini nella Galleria sono completamente disconnesse dalla tua identità reale (niente nome, niente email). Usiamo il crowd-sourcing solo a scopo aggregativo.
             </p>
             <ul className="space-y-4 pt-4">
               <li className="flex items-center gap-3 text-neutral-300 font-medium">
                 <ShieldCheck className="w-6 h-6 text-emerald-400" />
-                Nessun dato personale esposto nella Galleria
+                Nessun dato personale esposto nella Galleria Pubblica
               </li>
               <li className="flex items-center gap-3 text-neutral-300 font-medium">
                 <Target className="w-6 h-6 text-emerald-400" />
-                Controllo totale: cancella le tue foto in un click
+                Controllo totale: elimina immagini e storico in un click
               </li>
               <li className="flex items-center gap-3 text-neutral-300 font-medium">
-                <Activity className="w-6 h-6 text-emerald-400" />
-                Voti aggregati per combattere bias e errori
+                <TrendingUp className="w-6 h-6 text-emerald-400" />
+                Dashboard privata per il tracciamento sul lungo periodo
               </li>
             </ul>
           </div>
@@ -129,7 +130,7 @@ export default function LandingPage() {
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-20"></div>
                 <Activity className="w-16 h-16 text-emerald-400 mb-4 animate-pulse" />
                 <div className="text-4xl font-black text-white mb-2">14.5%</div>
-                <div className="text-xs text-neutral-500 font-bold tracking-widest uppercase">Body Fat Stimato</div>
+                <div className="text-xs text-neutral-500 font-bold tracking-widest uppercase">Media Consensus</div>
               </div>
             </div>
           </div>
@@ -138,12 +139,12 @@ export default function LandingPage() {
 
       {/* Bottom CTA */}
       <section className="px-6 py-24 text-center">
-        <h2 className="text-4xl font-bold text-white mb-8">Pronto a scoprire la verità sul tuo fisico?</h2>
+        <h2 className="text-4xl font-bold text-white mb-8">Unisciti all'indagine statistica collettiva</h2>
         <Link
           to="/quiz"
           className="inline-flex items-center justify-center gap-2 px-10 py-5 rounded-full bg-white text-neutral-950 font-black text-xl hover:bg-neutral-200 transition-all hover:scale-105 active:scale-95 shadow-[0_0_40px_rgba(255,255,255,0.1)] hover:shadow-[0_0_60px_rgba(255,255,255,0.2)]"
         >
-          Inizia Subito
+          Valuta il tuo Fisico
           <ChevronRight className="w-6 h-6" />
         </Link>
       </section>
