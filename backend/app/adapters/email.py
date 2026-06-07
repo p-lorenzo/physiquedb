@@ -46,3 +46,28 @@ class ConsoleEmailAdapter(EmailPort):
         """
         logger.info(msg)
         print(msg)  # Ensure it shows up in standard output
+
+    @override
+    async def send_claim_quiz_email(
+        self, recipient_email: str, claim_token: str
+    ) -> None:
+        """
+        Logs the claim quiz link to the console.
+        """
+        claim_url = f"http://localhost:5173/login?claim_token={claim_token}"
+
+        msg = f"""
+        ---------------------------------------------------------
+        [EMAIL SIMULATION]
+        To: {recipient_email}
+        Subject: Nuovi risultati disponibili su PhysiqueDB
+        Body:
+        Hai appena completato un nuovo quiz?
+        Clicca sul link qui sotto, effettua il login (se necessario)
+        e aggiungi i nuovi risultati al tuo profilo:
+
+        {claim_url}
+        ---------------------------------------------------------
+        """
+        logger.info(msg)
+        print(msg)

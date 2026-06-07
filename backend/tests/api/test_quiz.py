@@ -63,7 +63,19 @@ async def test_quiz_onboarding_success(async_client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_quiz_complete_success(async_client: AsyncClient):
-    """Verifica la chiusura atomica del quiz."""
+    """Verifica la chiusura atomica del quiz (non autenticato)."""
+    from app.main import app
+    from app.adapters.storage import get_storage_adapter
+
+    class MockStorageAdapter:
+        async def save_image(self, file_data: bytes, filename: str) -> str:
+            return filename
+
+        async def get_image_url(self, storage_key: str) -> str:
+            return f"mock_url/{storage_key}"
+
+    app.dependency_overrides[get_storage_adapter] = lambda: MockStorageAdapter()
+
     test_image_b64 = "data:image/jpeg;base64,LzlqLzRBQVNLWkpSR0FCQUFBQUFRQUJBQUQvMmdDRUFBRUJB"  # Dummy valid-ish b64
 
     response = await async_client.post(
@@ -83,8 +95,11 @@ async def test_quiz_complete_success(async_client: AsyncClient):
     assert response.status_code == 201
     data = response.json()
     assert "user_id" in data
-    assert "image_id" in data
+    # L'utente non è autenticato, quindi il quiz va in pending e non ha image_id
+    assert data.get("image_id") is None
     assert "message" in data
+
+    app.dependency_overrides.clear()
 
 
 @pytest.mark.asyncio

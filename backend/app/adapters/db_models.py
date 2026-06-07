@@ -105,3 +105,41 @@ class DBBfEstimate(Base):
     __table_args__: tuple[CheckConstraint, ...] = (
         CheckConstraint("bf_value >= 2.0 AND bf_value <= 60.0", name="chk_estimate_bf"),
     )
+
+
+class DBPendingQuiz(Base):
+    """
+    ORM representation of a Quiz that hasn't been permanently attached to a profile.
+    Used for unverified accounts, or existing accounts that haven't claimed the quiz yet.
+    """
+
+    __tablename__: str = "pending_quizzes"
+
+    # The ID itself acts as the secure, unguessable claim token
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    
+    storage_key: Mapped[str] = mapped_column(String(512), nullable=False)
+    age: Mapped[int] = mapped_column(nullable=False)
+    gender: Mapped[Gender] = mapped_column(String(50), nullable=False)
+    muscle_tier: Mapped[MuscleTier] = mapped_column(String(50), nullable=False)
+    height: Mapped[float] = mapped_column(nullable=False)
+    weight: Mapped[float] = mapped_column(nullable=False)
+    
+    estimated_bf: Mapped[float] = mapped_column(nullable=False)
+    
+    created_at: Mapped[datetime] = mapped_column(
+        default=func.now(), server_default=func.now()
+    )
+
+    # Relationships
+    user: Mapped[DBUser] = relationship("DBUser")
+
+    __table_args__: tuple[CheckConstraint, ...] = (
+        CheckConstraint("age >= 13 AND age <= 120", name="chk_pending_quiz_age"),
+        CheckConstraint("height >= 100.0 AND height <= 250.0", name="chk_pending_quiz_height"),
+        CheckConstraint("weight >= 30.0 AND weight <= 300.0", name="chk_pending_quiz_weight"),
+        CheckConstraint("estimated_bf >= 2.0 AND estimated_bf <= 60.0", name="chk_pending_quiz_bf"),
+    )

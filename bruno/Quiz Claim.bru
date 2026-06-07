@@ -1,0 +1,21 @@
+meta {
+  name: Quiz Claim
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/quiz/claim
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "claim_token": "a1b2c3d4-e5f6-7890-abcd-1234567890ab"
+  }
+}

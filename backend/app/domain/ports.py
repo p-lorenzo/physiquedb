@@ -62,3 +62,12 @@ class EmailPort(ABC):
         Send a verification link to a user.
         """
         ...
+
+    @abstractmethod
+    async def send_claim_quiz_email(
+        self, recipient_email: str, claim_token: str
+    ) -> None:
+        """
+        Send a link to claim a pending quiz for an existing user.
+        """
+        ...
