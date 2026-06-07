@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { LogOut, LogIn } from "lucide-react";
+import { LogOut, LogIn, Activity } from "lucide-react";
 import { useAuthStore } from "@/lib/authStore";
 
 export default function Navbar() {
@@ -24,6 +24,13 @@ export default function Navbar() {
         </Link>
 
         <div className="flex items-center gap-4">
+          <Link
+            to="/gallery"
+            className="text-sm text-neutral-300 hover:text-emerald-400 transition-colors flex items-center gap-1.5"
+          >
+            <Activity className="w-4 h-4" />
+            Galleria
+          </Link>
           {user ? (
             <>
               <div className="hidden sm:flex flex-col text-right">

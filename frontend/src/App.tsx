@@ -6,6 +6,8 @@ import ResultPage from "./pages/ResultPage";
 import VerifyPage from "./pages/VerifyPage";
 import LoginPage from "./pages/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
+import GalleryPage from "./pages/GalleryPage";
+import ImageDetailPage from "./pages/ImageDetailPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Navbar from "./components/Navbar";
 import { useAuthStore } from "./lib/authStore";
@@ -41,6 +43,22 @@ function App() {
             element={
               <ProtectedRoute>
                 <DashboardPage />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="/gallery" 
+            element={
+              <ProtectedRoute>
+                <GalleryPage />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="/gallery/:id" 
+            element={
+              <ProtectedRoute>
+                <ImageDetailPage />
               </ProtectedRoute>
             } 
           />
