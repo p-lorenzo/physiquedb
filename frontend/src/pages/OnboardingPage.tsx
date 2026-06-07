@@ -11,12 +11,14 @@ import {
 } from "lucide-react";
 import api from "@/lib/api";
 import axios from "axios";
+import { useAuthStore } from "@/lib/authStore";
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
+  const { user } = useAuthStore();
 
   const [formData, setFormData] = useState({
-    email: "",
+    email: user?.email || "",
     age: "25",
     gender: "male",
     height: "175",
@@ -153,7 +155,8 @@ export default function OnboardingPage() {
                   name="email"
                   value={formData.email}
                   onChange={handleChange}
-                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                  readOnly={!!user}
+                  className={`w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${user ? 'opacity-50 cursor-not-allowed' : ''}`}
                   placeholder="La tua email"
                 />
               </div>

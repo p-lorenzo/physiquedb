@@ -112,11 +112,18 @@ async def start_onboarding(
     muscle_tier: Annotated[MuscleTier, Form()],
     image: Annotated[UploadFile, File()],
     vision: Annotated[ImageAnalysisPort, Depends(get_vision_adapter)],
+    current_user: Annotated[DBUser | None, Depends(get_optional_current_user)],
 ):
     """
     Validates and optimizes the image. Does NOT save anything yet.
     Returns the optimized image as base64.
     """
+    if current_user and current_user.email != email:
+        raise HTTPException(
+            status_code=403,
+            detail="Non puoi avviare un quiz per un'email diversa dalla tua quando sei loggato."
+        )
+
     # 0. Optimize image (Resize & Compress)
     try:
         raw_data = await image.read()
@@ -210,6 +217,12 @@ async def complete_quiz(
 
     is_logged_in = current_user is not None
     user_to_link = current_user
+
+    if is_logged_in and current_user.email != payload.email:
+        raise HTTPException(
+            status_code=403,
+            detail="Non puoi completare un quiz per un'email diversa dalla tua quando sei loggato."
+        )
 
     # 2. Check or create user if not logged in
     if not is_logged_in:
