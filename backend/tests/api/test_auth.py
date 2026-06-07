@@ -34,7 +34,7 @@ async def test_register_duplicate_email(async_client: AsyncClient):
         json={"email": "duplicate@example.com", "password": "securepassword123"}
     )
     assert response2.status_code == 400
-    assert "esiste già" in response2.json()["detail"]
+    assert "ERR_USER_EXISTS" in response2.json()["detail"]
 
 
 @pytest.mark.asyncio

@@ -121,7 +121,7 @@ async def start_onboarding(
     if current_user and current_user.email != email:
         raise HTTPException(
             status_code=403,
-            detail="Non puoi avviare un quiz per un'email diversa dalla tua quando sei loggato."
+            detail="ERR_WRONG_EMAIL"
         )
 
     # 0. Optimize image (Resize & Compress)
@@ -138,7 +138,7 @@ async def start_onboarding(
             image_data = buffer.getvalue()
     except Exception as e:
         raise HTTPException(
-            status_code=400, detail=f"Errore nel processare l'immagine: {str(e)}"
+            status_code=400, detail=f"ERR_IMAGE_PROCESSING: {str(e)}"
         )
 
     # 1. Validate image content with AI
@@ -147,7 +147,7 @@ async def start_onboarding(
     if not is_valid:
         raise HTTPException(
             status_code=400,
-            detail=f"Immagine non valida: {reason}. Carica una foto a torso nudo per procedere.",
+            detail=f"ERR_INVALID_IMAGE: {reason}",
         )
 
     # 2. Return optimized image and confirmation
@@ -156,7 +156,7 @@ async def start_onboarding(
     return {
         "status": "validated",
         "optimized_image": f"data:image/jpeg;base64,{image_b64}",
-        "message": "Immagine validata con successo. Procedi col quiz.",
+        "message": "MSG_IMAGE_VALIDATED",
     }
 
 
@@ -213,7 +213,7 @@ async def complete_quiz(
         header, encoded = payload.image_base64.split(",", 1)
         image_data = base64.b64decode(encoded)
     except Exception:
-        raise HTTPException(status_code=400, detail="Formato immagine non valido")
+        raise HTTPException(status_code=400, detail="ERR_INVALID_IMAGE_FORMAT")
 
     is_logged_in = current_user is not None
     user_to_link = current_user
@@ -221,7 +221,7 @@ async def complete_quiz(
     if is_logged_in and current_user.email != payload.email:
         raise HTTPException(
             status_code=403,
-            detail="Non puoi completare un quiz per un'email diversa dalla tua quando sei loggato."
+            detail="ERR_WRONG_EMAIL"
         )
 
     # 2. Check or create user if not logged in
@@ -295,7 +295,7 @@ async def complete_quiz(
     return {
         "user_id": user_to_link.id,
         "image_id": image_id,
-        "message": "Quiz completato con successo. Controlla la tua mail per i risultati." if not is_logged_in else "Quiz completato e aggiunto al tuo profilo.",
+        "message": "MSG_QUIZ_COMPLETED_EMAIL" if not is_logged_in else "MSG_QUIZ_COMPLETED_PROFILE",
     }
 
 
@@ -314,10 +314,10 @@ async def claim_quiz(
     pending = result.scalar_one_or_none()
     
     if not pending:
-        raise HTTPException(status_code=404, detail="Quiz non trovato o già riscattato.")
+        raise HTTPException(status_code=404, detail="ERR_QUIZ_NOT_FOUND")
         
     if pending.user_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Non sei autorizzato a riscattare questo quiz.")
+        raise HTTPException(status_code=403, detail="ERR_UNAUTHORIZED")
         
     db_image = DBImage(
         user_id=current_user.id,
@@ -342,7 +342,7 @@ async def claim_quiz(
     await db.delete(pending)
     await db.flush()
     
-    return {"message": "Quiz riscattato con successo", "image_id": db_image.id}
+    return {"message": "MSG_QUIZ_CLAIMED", "image_id": db_image.id}
 
 
 
@@ -359,7 +359,7 @@ async def get_quiz_image(
     target_image = result.scalar_one_or_none()
 
     if not target_image:
-        raise HTTPException(status_code=404, detail="Immagine non trovata")
+        raise HTTPException(status_code=404, detail="ERR_IMAGE_NOT_FOUND")
 
     return CatalogImage(
         image_id=target_image.id,
@@ -383,7 +383,7 @@ async def get_quiz_catalog(
     target_image = result.scalar_one_or_none()
 
     if not target_image:
-        raise HTTPException(status_code=404, detail="Immagine non trovata")
+        raise HTTPException(status_code=404, detail="ERR_IMAGE_NOT_FOUND")
 
     # 2. Cerca immagini fittizie compatibili (stesso gender e muscle_tier)
     stmt = (
@@ -425,7 +425,7 @@ async def submit_estimate(
     target_image = result.scalar_one_or_none()
 
     if not target_image:
-        raise HTTPException(status_code=404, detail="Immagine non trovata")
+        raise HTTPException(status_code=404, detail="ERR_IMAGE_NOT_FOUND")
 
     estimate = DBBfEstimate(
         image_id=target_image.id,
@@ -436,4 +436,4 @@ async def submit_estimate(
     db.add(estimate)
     await db.flush()
 
-    return {"message": "Stima salvata con successo", "estimate_id": estimate.id}
+    return {"message": "MSG_ESTIMATE_SAVED", "estimate_id": estimate.id}

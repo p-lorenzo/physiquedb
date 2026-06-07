@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowDown, ArrowUp, Loader2 } from "lucide-react";
 import api from "@/lib/api";
+import { useTranslation } from "react-i18next";
 
 interface CatalogImage {
   image_id: string;
@@ -21,6 +22,7 @@ interface OnboardingData {
 export default function QuizPage() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const state = location.state as {
     onboardingData: OnboardingData;
@@ -51,9 +53,7 @@ export default function QuizPage() {
 
         const data = res.data;
         if (data.length === 0) {
-          setError(
-            "Nessuna immagine nel catalogo per questi parametri demografici.",
-          );
+          setError(t("ui.quiz.noImages"));
         } else {
           setCatalog(data);
           setLeft(0);
@@ -61,13 +61,13 @@ export default function QuizPage() {
         }
       } catch (err) {
         console.error(err);
-        setError("Errore nel caricamento dei dati del quiz.");
+        setError(t("ui.quiz.loadError"));
       } finally {
         setLoading(false);
       }
     };
     fetchData();
-  }, [state, navigate]);
+  }, [state, navigate, t]);
 
   const mid = useMemo(() => Math.floor((left + right) / 2), [left, right]);
 
@@ -96,7 +96,7 @@ export default function QuizPage() {
       navigate(`/result/${res.data.image_id}`, { state: { estimatedBf } });
     } catch (err) {
       console.error(err);
-      setError("Errore nel salvataggio della stima.");
+      setError(t("ui.quiz.saveError"));
       setSubmitting(false);
     }
   };
@@ -145,7 +145,7 @@ export default function QuizPage() {
       <div className="flex-1 flex flex-col items-center justify-center">
         <Loader2 className="w-12 h-12 animate-spin text-emerald-500 mb-4" />
         <p className="text-xl font-medium text-emerald-400 animate-pulse">
-          Elaborazione stima in corso...
+          {t("ui.quiz.processing")}
         </p>
       </div>
     );
@@ -157,18 +157,17 @@ export default function QuizPage() {
     <div className="flex-1 flex flex-col p-6 max-w-5xl mx-auto w-full">
       <div className="text-center mb-10">
         <h2 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-emerald-400 to-cyan-400">
-          Guess Up / Down
+          {t("ui.quiz.title")}
         </h2>
         <p className="text-neutral-400 mt-2">
-          Confronta la tua foto col database. Hai più o meno grasso di questa
-          persona?
+          {t("ui.quiz.subtitle")}
         </p>
       </div>
 
       <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-8 items-center justify-center min-h-[500px]">
         {/* User Image Side (placeholder for now since we don't have user image URL returned easily, but we can just say "La tua foto") */}
         <div className="flex flex-col items-center space-y-4">
-          <h3 className="text-xl font-medium text-neutral-300">La tua foto</h3>
+          <h3 className="text-xl font-medium text-neutral-300">{t("ui.quiz.yourPhoto")}</h3>
           <div className="w-full max-w-sm aspect-[3/4] bg-neutral-900 rounded-2xl border-2 border-neutral-800 shadow-2xl flex items-center justify-center overflow-hidden">
             {state?.optimizedImage ? (
               <img
@@ -177,14 +176,14 @@ export default function QuizPage() {
                 className="w-full h-full object-cover"
               />
             ) : (
-              <p className="text-neutral-600 font-medium">Immagine Originale</p>
+              <p className="text-neutral-600 font-medium">{t("ui.quiz.originalImage")}</p>
             )}
           </div>
         </div>
         {/* Catalog Image Side */}
         <div className="flex flex-col items-center space-y-4">
           <h3 className="text-xl font-medium text-emerald-400">
-            Foto del Database
+            {t("ui.quiz.dbPhoto")}
           </h3>
           <div className="relative w-full max-w-sm aspect-[3/4] bg-neutral-900 rounded-2xl border-2 border-emerald-900/50 shadow-[0_0_40px_rgba(16,185,129,0.15)] flex items-center justify-center overflow-hidden">
             <img
@@ -204,13 +203,13 @@ export default function QuizPage() {
           className="w-full sm:w-auto px-8 py-4 bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 hover:border-cyan-500 rounded-xl flex items-center justify-center gap-3 transition-all hover:scale-105"
         >
           <ArrowDown className="w-6 h-6 text-cyan-400" />
-          <span className="font-semibold text-lg text-white">Meno Grasso</span>
+          <span className="font-semibold text-lg text-white">{t("ui.quiz.lessFat")}</span>
         </button>
         <button
           onClick={() => handleChoice("UP")}
           className="w-full sm:w-auto px-8 py-4 bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 hover:border-red-500 rounded-xl flex items-center justify-center gap-3 transition-all hover:scale-105"
         >
-          <span className="font-semibold text-lg text-white">Più Grasso</span>
+          <span className="font-semibold text-lg text-white">{t("ui.quiz.moreFat")}</span>
           <ArrowUp className="w-6 h-6 text-red-400" />
         </button>
       </div>

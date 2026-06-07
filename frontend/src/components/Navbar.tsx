@@ -1,9 +1,12 @@
 import { Link, useNavigate } from "react-router-dom";
 import { LogOut, LogIn, Activity } from "lucide-react";
 import { useAuthStore } from "@/lib/authStore";
+import { LanguageSelector } from "./LanguageSelector";
+import { useTranslation } from "react-i18next";
 
 export default function Navbar() {
   const { user, logout } = useAuthStore();
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -29,14 +32,14 @@ export default function Navbar() {
               to="/quiz"
               className="text-sm font-medium text-neutral-300 hover:text-emerald-400 transition-colors"
             >
-              Fai il Quiz
+              {t("ui.nav.quiz")}
             </Link>
             <Link
               to="/gallery"
               className="text-sm font-medium text-neutral-300 hover:text-emerald-400 transition-colors flex items-center gap-1.5"
             >
               <Activity className="w-4 h-4" />
-              Galleria
+              {t("ui.nav.gallery")}
             </Link>
           </div>
         </div>
@@ -45,7 +48,7 @@ export default function Navbar() {
           {user ? (
             <>
               <Link to="/dashboard" className="hidden sm:flex flex-col text-right hover:opacity-80 transition-opacity group">
-                <span className="text-xs font-semibold text-neutral-400 group-hover:text-emerald-400 transition-colors">La tua Dashboard</span>
+                <span className="text-xs font-semibold text-neutral-400 group-hover:text-emerald-400 transition-colors">{t("ui.nav.dashboard")}</span>
                 <span className="text-sm font-medium text-neutral-200 group-hover:text-white transition-colors">{user.email}</span>
               </Link>
               <button
@@ -53,7 +56,7 @@ export default function Navbar() {
                 className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-neutral-300 hover:text-white text-sm transition-colors"
               >
                 <LogOut className="w-4 h-4" />
-                <span className="hidden sm:inline">Logout</span>
+                <span className="hidden sm:inline">{t("ui.nav.logout")}</span>
               </button>
             </>
           ) : (
@@ -62,9 +65,12 @@ export default function Navbar() {
               className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-neutral-300 hover:text-white text-sm transition-colors"
             >
               <LogIn className="w-4 h-4" />
-              <span className="hidden sm:inline">Login</span>
+              <span className="hidden sm:inline">{t("ui.nav.login")}</span>
             </Link>
           )}
+          <div className="pl-4 ml-2 border-l border-neutral-800">
+            <LanguageSelector />
+          </div>
         </div>
       </div>
     </header>

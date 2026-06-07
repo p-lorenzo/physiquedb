@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Filter,
   Search,
-  Activity,
   User,
   Scale,
   Ruler,
@@ -15,6 +14,8 @@ import {
   AlertCircle
 } from "lucide-react";
 import api from "@/lib/api";
+import { CustomSelect } from "@/components/ui/CustomSelect";
+import { useTranslation } from "react-i18next";
 
 interface GalleryImage {
   image_id: string;
@@ -34,12 +35,13 @@ interface GalleryResponse {
   items: GalleryImage[];
   total: number;
   page: number;
-  pages: number;
+  total_pages: number;
 }
 
 export default function GalleryPage() {
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { t } = useTranslation();
   
   const [data, setData] = useState<GalleryResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -59,6 +61,12 @@ export default function GalleryPage() {
 
   const page = parseInt(searchParams.get("page") || "1", 10);
 
+  const setPage = (newPage: number) => {
+    const params = new URLSearchParams(searchParams);
+    params.set("page", newPage.toString());
+    setSearchParams(params);
+  };
+
   useEffect(() => {
     const fetchGallery = async () => {
       try {
@@ -66,46 +74,36 @@ export default function GalleryPage() {
         setError("");
         
         // Build query string directly from searchParams
-        const params = new URLSearchParams();
-        params.append("page", page.toString());
+        const params = new URLSearchParams(searchParams);
         params.append("limit", "12");
         
-        const gender = searchParams.get("gender");
-        const minAge = searchParams.get("min_age");
-        const maxAge = searchParams.get("max_age");
-        const minWeight = searchParams.get("min_weight");
-        const maxWeight = searchParams.get("max_weight");
-        const muscleTier = searchParams.get("muscle_tier");
+        // Handle sorting
         const sortWithDir = searchParams.get("sort_by_with_dir") || "uploaded_at_desc";
-
-        if (gender) params.append("gender", gender);
-        if (minAge) params.append("min_age", minAge);
-        if (maxAge) params.append("max_age", maxAge);
-        if (minWeight) params.append("min_weight", minWeight);
-        if (maxWeight) params.append("max_weight", maxWeight);
-        if (muscleTier) params.append("muscle_tiers", muscleTier);
-        
         const sortParts = sortWithDir.split("_");
-        const dir = sortParts.pop(); // 'asc' or 'desc'
+        const dir = sortParts.pop();
         const sortBy = sortParts.join("_");
-        params.append("sort_by", sortBy);
-        params.append("sort_desc", dir === "desc" ? "true" : "false");
+        params.set("sort_by", sortBy);
+        params.set("sort_desc", dir === "desc" ? "true" : "false");
 
         const res = await api.get(`/api/gallery?${params.toString()}`);
         setData(res.data);
       } catch (err) {
         console.error(err);
-        setError("Impossibile caricare la galleria.");
+        setError(t("ui.gallery.loadError"));
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchGallery();
-  }, [page, searchParams]);
+  }, [searchParams, t]);
 
-  const handleFilterChange = (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => {
+  const handleFilterChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFilters({ ...filters, [e.target.name]: e.target.value });
+  };
+
+  const handleSelectChange = (name: string, value: string) => {
+    setFilters({ ...filters, [name]: value });
   };
 
   const applyFilters = () => {
@@ -113,7 +111,7 @@ export default function GalleryPage() {
     Object.entries(filters).forEach(([k, v]) => {
       if (v) newParams.append(k, v);
     });
-    newParams.append("page", "1"); // Reset to page 1 on new filter
+    newParams.append("page", "1");
     setSearchParams(newParams);
     setShowFilters(false);
   };
@@ -125,20 +123,18 @@ export default function GalleryPage() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
           <div>
-            <h1 className="text-4xl font-extrabold text-white tracking-tight flex items-center gap-3">
-              Community Gallery <Activity className="w-8 h-8 text-emerald-400" />
-            </h1>
-            <p className="text-neutral-400 mt-2 text-lg">
-              Esplora i fisici, confrontati e vota per scoprire il body fat stimato!
+            <h1 className="text-3xl font-extrabold text-white tracking-tight">{t("ui.gallery.title")}</h1>
+            <p className="text-neutral-400 mt-1">
+              {t("ui.gallery.subtitle")}
             </p>
           </div>
 
           <button
             onClick={() => setShowFilters(!showFilters)}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-white font-semibold transition-all"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-white font-medium transition-colors md:hidden"
           >
-            <Filter className="w-5 h-5" />
-            {showFilters ? "Nascondi Filtri" : "Mostra Filtri"}
+            <Filter className="w-4 h-4" />
+            {showFilters ? t("ui.gallery.hideFilters") : t("ui.gallery.showFilters")}
           </button>
         </div>
 
@@ -147,20 +143,23 @@ export default function GalleryPage() {
           <div className="mb-10 p-6 bg-neutral-900/50 backdrop-blur-xl border border-neutral-800 rounded-3xl shadow-2xl animate-in slide-in-from-top-4 fade-in duration-300">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">Genere</label>
-                <select name="gender" value={filters.gender} onChange={handleFilterChange} className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500/50">
-                  <option value="">Tutti</option>
-                  <option value="male">Uomo</option>
-                  <option value="female">Donna</option>
-                </select>
+                <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">{t("ui.gallery.gender")}</label>
+                <CustomSelect 
+                  value={filters.gender} 
+                  onChange={(val) => handleSelectChange('gender', val)} 
+                  options={[
+                    { value: '', label: t('ui.common.all') },
+                    { value: 'male', label: t('ui.common.male') },
+                    { value: 'female', label: t('ui.common.female') }
+                  ]}
+                />
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">Età</label>
+                <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">{t("ui.gallery.age")}</label>
                 <div className="flex items-center gap-2">
-                  <input type="number" name="min_age" placeholder="Min" value={filters.min_age} onChange={handleFilterChange} className="w-1/2 bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500/50" />
-                  <span className="text-neutral-500">-</span>
-                  <input type="number" name="max_age" placeholder="Max" value={filters.max_age} onChange={handleFilterChange} className="w-1/2 bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500/50" />
+                  <input type="number" name="min_age" placeholder="Min" value={filters.min_age} onChange={handleFilterChange} className="w-1/2 bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500/50" />
+                  <input type="number" name="max_age" placeholder="Max" value={filters.max_age} onChange={handleFilterChange} className="w-1/2 bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500/50" />
                 </div>
               </div>
 
@@ -172,36 +171,47 @@ export default function GalleryPage() {
                   <input type="number" name="max_weight" placeholder="Max" value={filters.max_weight} onChange={handleFilterChange} className="w-1/2 bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500/50" />
                 </div>
               </div>
-
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">Muscolatura</label>
-                <select name="muscle_tier" value={filters.muscle_tier} onChange={handleFilterChange} className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500/50">
-                  <option value="">Tutti</option>
-                  <option value="beginner">Principiante</option>
-                  <option value="intermediate">Intermedio</option>
-                  <option value="advanced">Avanzato</option>
-                  <option value="elite">Elite / Pro</option>
-                </select>
+                <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">{t("ui.gallery.muscle")}</label>
+                <CustomSelect 
+                  value={filters.muscle_tier} 
+                  onChange={(val) => handleSelectChange('muscle_tier', val)} 
+                  options={[
+                    { value: '', label: t('ui.common.all') },
+                    { value: 'beginner', label: t('ui.common.beginner') },
+                    { value: 'intermediate', label: t('ui.common.intermediate') },
+                    { value: 'advanced', label: t('ui.common.advanced') },
+                    { value: 'elite', label: t('ui.common.elite') }
+                  ]}
+                />
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">Ordina Per</label>
-                <select name="sort_by_with_dir" value={filters.sort_by_with_dir} onChange={handleFilterChange} className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500/50">
-                  <option value="uploaded_at_desc">Più recenti</option>
-                  <option value="uploaded_at_asc">Meno recenti</option>
-                  <option value="vote_count_desc">Più votati</option>
-                  <option value="vote_count_asc">Meno votati</option>
-                  <option value="age_desc">Età (maggiore-minore)</option>
-                  <option value="age_asc">Età (minore-maggiore)</option>
-                  <option value="weight_desc">Peso (maggiore-minore)</option>
-                  <option value="weight_asc">Peso (minore-maggiore)</option>
-                </select>
+                <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">{t("ui.gallery.sortBy")}</label>
+                <CustomSelect 
+                  value={filters.sort_by_with_dir} 
+                  onChange={(val) => handleSelectChange('sort_by_with_dir', val)} 
+                  options={[
+                    { value: 'uploaded_at_desc', label: t('ui.gallery.sortRecentDesc') },
+                    { value: 'uploaded_at_asc', label: t('ui.gallery.sortRecentAsc') },
+                    { value: 'vote_count_desc', label: t('ui.gallery.sortVotesDesc') },
+                    { value: 'vote_count_asc', label: t('ui.gallery.sortVotesAsc') },
+                    { value: 'age_desc', label: t('ui.gallery.sortAgeDesc') },
+                    { value: 'age_asc', label: t('ui.gallery.sortAgeAsc') },
+                    { value: 'weight_desc', label: t('ui.gallery.sortWeightDesc') },
+                    { value: 'weight_asc', label: t('ui.gallery.sortWeightAsc') }
+                  ]}
+                />
               </div>
             </div>
 
             <div className="flex justify-end">
-              <button onClick={applyFilters} className="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-bold rounded-xl flex items-center gap-2 transition-colors">
-                <Search className="w-4 h-4" /> Applica Filtri
+              <button
+                onClick={applyFilters}
+                className="inline-flex items-center gap-2 px-6 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-bold rounded-xl transition-colors shadow-lg shadow-emerald-500/20"
+              >
+                <Search className="w-4 h-4" />
+                {t("ui.gallery.applyFilters")}
               </button>
             </div>
           </div>
@@ -216,13 +226,16 @@ export default function GalleryPage() {
 
         {/* Loading */}
         {isLoading ? (
-          <div className="py-32 flex flex-col items-center justify-center text-neutral-400">
-            <Loader2 className="w-12 h-12 animate-spin text-emerald-400 mb-4" />
-            <p className="text-lg">Caricamento galleria...</p>
+          <div className="flex flex-col items-center justify-center py-24 text-neutral-400">
+            <Loader2 className="w-10 h-10 animate-spin text-emerald-400 mb-4" />
+            <p>{t("ui.gallery.loadingMsg")}</p>
           </div>
         ) : data && data.items.length === 0 ? (
-          <div className="py-32 text-center text-neutral-400">
-            <p className="text-xl">Nessuna immagine trovata con i filtri attuali.</p>
+          <div className="text-center py-20 bg-neutral-900/30 backdrop-blur-sm border border-neutral-900 rounded-3xl p-8 max-w-xl mx-auto">
+            <div className="w-16 h-16 bg-neutral-900 border border-neutral-800 rounded-2xl flex items-center justify-center mx-auto mb-6 text-neutral-400">
+              <Search className="w-8 h-8" />
+            </div>
+            <h3 className="text-xl font-bold text-white mb-2">{t("ui.gallery.noImages")}</h3>
           </div>
         ) : (
           <>
@@ -240,18 +253,18 @@ export default function GalleryPage() {
                     
                     {/* Badges Top */}
                     <div className="absolute top-4 inset-x-4 flex items-center justify-between">
-                      <div className="px-3 py-1.5 bg-neutral-950/80 backdrop-blur border border-neutral-800 rounded-xl text-xs font-bold text-neutral-300 flex items-center gap-1.5">
+                      <div className="absolute top-4 left-4 bg-neutral-950/80 backdrop-blur-md border border-neutral-800 px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-lg">
                         <Heart className={`w-3.5 h-3.5 ${item.has_voted ? 'fill-emerald-500 text-emerald-500' : 'text-neutral-400'}`} />
-                        {item.vote_count} voti
+                        <span className="text-xs font-bold text-neutral-200">{item.vote_count} {t("ui.gallery.votes")}</span>
                       </div>
                       
                       {item.average_bf !== null ? (
-                        <div className="px-3 py-1.5 bg-emerald-500/90 backdrop-blur border border-emerald-400 rounded-xl text-xs font-bold text-neutral-950 shadow-lg">
+                        <div className="absolute top-4 right-4 px-3 py-1.5 bg-emerald-500/90 backdrop-blur border border-emerald-400 rounded-xl text-xs font-bold text-neutral-950 shadow-lg">
                           BF {item.average_bf.toFixed(1)}%
                         </div>
                       ) : (
-                        <div className="px-3 py-1.5 bg-cyan-500/90 backdrop-blur border border-cyan-400 rounded-xl text-xs font-bold text-neutral-950 shadow-lg">
-                          Vota per vedere!
+                        <div className="absolute top-4 right-4 px-3 py-1.5 bg-cyan-500/90 backdrop-blur border border-cyan-400 rounded-xl text-xs font-bold text-neutral-950 shadow-lg">
+                          {t("ui.gallery.voteToSee")}
                         </div>
                       )}
                     </div>
@@ -260,7 +273,7 @@ export default function GalleryPage() {
                     <div className="absolute bottom-4 inset-x-4">
                       <div className="flex flex-wrap gap-2">
                         <span className="px-2.5 py-1 bg-neutral-950/80 backdrop-blur border border-neutral-800 rounded-lg text-xs text-neutral-300 flex items-center gap-1">
-                          <User className="w-3 h-3" /> {item.gender === "male" ? "Uomo" : "Donna"}, {item.age}
+                          <User className="w-3 h-3" /> {item.gender === "male" ? t("ui.common.male") : t("ui.common.female")}, {item.age}
                         </span>
                         <span className="px-2.5 py-1 bg-neutral-950/80 backdrop-blur border border-neutral-800 rounded-lg text-xs text-neutral-300 flex items-center gap-1">
                           <Scale className="w-3 h-3" /> {item.weight} kg
@@ -283,30 +296,22 @@ export default function GalleryPage() {
             </div>
 
             {/* Pagination */}
-            {data && data.pages > 1 && (
-              <div className="mt-16 flex items-center justify-center gap-4">
-                <button 
-                  onClick={() => {
-                    const p = new URLSearchParams(searchParams);
-                    p.set("page", (page - 1).toString());
-                    setSearchParams(p);
-                  }}
-                  disabled={page <= 1}
-                  className="p-3 rounded-xl bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 disabled:opacity-50 disabled:cursor-not-allowed text-white transition-colors"
+            {data && data.total_pages > 1 && (
+              <div className="mt-12 flex items-center justify-center gap-4">
+                <button
+                  disabled={page === 1}
+                  onClick={() => setPage(page - 1)}
+                  className="p-2 rounded-xl bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-neutral-400 hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
-                <span className="text-neutral-400 font-medium">
-                  Pagina <span className="text-white">{page}</span> di {data.pages}
+                <span className="text-sm font-medium text-neutral-400 bg-neutral-900/50 border border-neutral-800 px-4 py-2 rounded-xl">
+                  {t("ui.gallery.page")} <span className="text-white">{page}</span> {t("ui.gallery.of")} <span className="text-white">{data.total_pages}</span>
                 </span>
-                <button 
-                  onClick={() => {
-                    const p = new URLSearchParams(searchParams);
-                    p.set("page", (page + 1).toString());
-                    setSearchParams(p);
-                  }}
-                  disabled={page >= data.pages}
-                  className="p-3 rounded-xl bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 disabled:opacity-50 disabled:cursor-not-allowed text-white transition-colors"
+                <button
+                  disabled={page === data.total_pages}
+                  onClick={() => setPage(page + 1)}
+                  className="p-2 rounded-xl bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-neutral-400 hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ChevronRight className="w-5 h-5" />
                 </button>

@@ -10,8 +10,11 @@ import {
   Target,
   Database
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 export default function LandingPage() {
+  const { t } = useTranslation();
+
   return (
     <div className="flex-1 bg-neutral-950 text-neutral-200 overflow-hidden relative">
       
@@ -24,16 +27,16 @@ export default function LandingPage() {
         
         <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-neutral-900/50 border border-neutral-800 backdrop-blur-sm mb-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
           <Sparkles className="w-4 h-4 text-emerald-400" />
-          <span className="text-sm font-medium text-neutral-300">Crowd-sourcing & Dati Statistici per il tuo Fitness</span>
+          <span className="text-sm font-medium text-neutral-300">{t("ui.landing.heroTag")}</span>
         </div>
         
         <h1 className="text-5xl md:text-7xl font-extrabold text-white tracking-tight leading-tight mb-8 animate-in fade-in slide-in-from-bottom-6 duration-700 delay-100">
-          Scopri il tuo Body Fat <br className="hidden md:block" />
-          con la potenza <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400">dei Dati e della Community</span>
+          {t("ui.landing.heroTitle1")} <br className="hidden md:block" />
+          <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400">{t("ui.landing.heroTitle2")}</span>
         </h1>
         
         <p className="text-lg md:text-xl text-neutral-400 max-w-2xl mb-12 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-200">
-          PhysiqueDB è un grande dataset collaborativo per stimare la percentuale di massa grassa tramite calcoli matematici, tracciare i tuoi progressi e sfruttare il parere di migliaia di appassionati per analisi statistiche sempre più accurate.
+          {t("ui.landing.heroSubtitle")}
         </p>
         
         <div className="flex flex-col sm:flex-row items-center gap-4 animate-in fade-in slide-in-from-bottom-10 duration-700 delay-300">
@@ -41,14 +44,14 @@ export default function LandingPage() {
             to="/quiz"
             className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-neutral-950 font-bold text-lg hover:shadow-xl hover:shadow-emerald-500/20 transition-all hover:scale-105 active:scale-95"
           >
-            Inizia il Calcolo
+            {t("ui.landing.startCalc")}
             <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
           </Link>
           <Link
             to="/login"
             className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl bg-neutral-900 border border-neutral-800 text-white font-bold text-lg hover:bg-neutral-800 transition-all hover:scale-105 active:scale-95"
           >
-            Accedi / Iscriviti
+            {t("ui.landing.loginSignup")}
           </Link>
         </div>
       </section>
@@ -57,8 +60,8 @@ export default function LandingPage() {
       <section className="relative px-6 py-24 bg-neutral-900/20 border-t border-neutral-900">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-5xl font-bold text-white mb-4">Come Funziona PhysiqueDB?</h2>
-            <p className="text-neutral-400 text-lg">Un ecosistema statistico e crowd-sourced per il tracking corporeo.</p>
+            <h2 className="text-3xl md:text-5xl font-bold text-white mb-4">{t("ui.landing.howItWorks")}</h2>
+            <p className="text-neutral-400 text-lg">{t("ui.landing.howItWorksSub")}</p>
           </div>
 
           <div className="grid md:grid-cols-3 gap-8">
@@ -67,9 +70,9 @@ export default function LandingPage() {
               <div className="w-14 h-14 bg-emerald-500/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                 <Calculator className="w-7 h-7 text-emerald-400" />
               </div>
-              <h3 className="text-xl font-bold text-white mb-3">Calcolo Matematico Rapido</h3>
+              <h3 className="text-xl font-bold text-white mb-3">{t("ui.landing.feat1Title")}</h3>
               <p className="text-neutral-400 leading-relaxed">
-                Inserisci pochi dati chiave (altezza, peso, età e livello muscolare). Il nostro modello sfrutta calcoli statistici per fornirti subito una stima di base teorica del tuo Body Fat attuale.
+                {t("ui.landing.feat1Desc")}
               </p>
             </div>
 
@@ -78,9 +81,9 @@ export default function LandingPage() {
               <div className="w-14 h-14 bg-cyan-500/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                 <Users className="w-7 h-7 text-cyan-400" />
               </div>
-              <h3 className="text-xl font-bold text-white mb-3">La Saggezza del Crowd-Sourcing</h3>
+              <h3 className="text-xl font-bold text-white mb-3">{t("ui.landing.feat2Title")}</h3>
               <p className="text-neutral-400 leading-relaxed">
-                Il calcolo teorico non basta da solo. Pubblicando anonimamente la tua foto in Galleria, riceverai i voti visivi degli altri utenti per ottenere un "Consensus" aggregato molto più veritiero.
+                {t("ui.landing.feat2Desc")}
               </p>
             </div>
 
@@ -89,9 +92,9 @@ export default function LandingPage() {
               <div className="w-14 h-14 bg-emerald-500/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                 <Database className="w-7 h-7 text-emerald-400" />
               </div>
-              <h3 className="text-xl font-bold text-white mb-3">Dataset Statistico</h3>
+              <h3 className="text-xl font-bold text-white mb-3">{t("ui.landing.feat3Title")}</h3>
               <p className="text-neutral-400 leading-relaxed">
-                Le tue foto e i dati anonimizzati contribuiscono a costruire uno dei più grandi dataset liberi sui fisici e body fat, consentendo di studiare trend e perfezionare modelli statistici sul fitness.
+                {t("ui.landing.feat3Desc")}
               </p>
             </div>
           </div>
@@ -104,22 +107,22 @@ export default function LandingPage() {
           <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-500/5 blur-[80px] rounded-full pointer-events-none" />
           
           <div className="flex-1 space-y-6 z-10">
-            <h2 className="text-3xl md:text-4xl font-bold text-white">Privacy Assoluta sui tuoi Dati</h2>
+            <h2 className="text-3xl md:text-4xl font-bold text-white">{t("ui.landing.privacyTitle")}</h2>
             <p className="text-neutral-400 text-lg leading-relaxed">
-              Sappiamo che le foto del tuo fisico sono personali. Le immagini nella Galleria sono completamente disconnesse dalla tua identità reale (niente nome, niente email). Usiamo il crowd-sourcing solo a scopo aggregativo.
+              {t("ui.landing.privacyDesc")}
             </p>
             <ul className="space-y-4 pt-4">
               <li className="flex items-center gap-3 text-neutral-300 font-medium">
                 <ShieldCheck className="w-6 h-6 text-emerald-400" />
-                Nessun dato personale esposto nella Galleria Pubblica
+                {t("ui.landing.priv1")}
               </li>
               <li className="flex items-center gap-3 text-neutral-300 font-medium">
                 <Target className="w-6 h-6 text-emerald-400" />
-                Controllo totale: elimina immagini e storico in un click
+                {t("ui.landing.priv2")}
               </li>
               <li className="flex items-center gap-3 text-neutral-300 font-medium">
                 <TrendingUp className="w-6 h-6 text-emerald-400" />
-                Dashboard privata per il tracciamento sul lungo periodo
+                {t("ui.landing.priv3")}
               </li>
             </ul>
           </div>
@@ -130,7 +133,7 @@ export default function LandingPage() {
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-20"></div>
                 <Activity className="w-16 h-16 text-emerald-400 mb-4 animate-pulse" />
                 <div className="text-4xl font-black text-white mb-2">14.5%</div>
-                <div className="text-xs text-neutral-500 font-bold tracking-widest uppercase">Media Consensus</div>
+                <div className="text-xs text-neutral-500 font-bold tracking-widest uppercase">{t("ui.landing.avgConsensus")}</div>
               </div>
             </div>
           </div>
@@ -139,12 +142,12 @@ export default function LandingPage() {
 
       {/* Bottom CTA */}
       <section className="px-6 py-24 text-center">
-        <h2 className="text-4xl font-bold text-white mb-8">Unisciti all'indagine statistica collettiva</h2>
+        <h2 className="text-4xl font-bold text-white mb-8">{t("ui.landing.joinTitle")}</h2>
         <Link
           to="/quiz"
           className="inline-flex items-center justify-center gap-2 px-10 py-5 rounded-full bg-white text-neutral-950 font-black text-xl hover:bg-neutral-200 transition-all hover:scale-105 active:scale-95 shadow-[0_0_40px_rgba(255,255,255,0.1)] hover:shadow-[0_0_60px_rgba(255,255,255,0.2)]"
         >
-          Valuta il tuo Fisico
+          {t("ui.landing.evaluatePhysique")}
           <ChevronRight className="w-6 h-6" />
         </Link>
       </section>

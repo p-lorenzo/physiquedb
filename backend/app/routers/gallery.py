@@ -204,7 +204,7 @@ async def get_gallery_image_detail(
     db_img = result.scalar_one_or_none()
 
     if not db_img:
-        raise HTTPException(status_code=404, detail="Image not found")
+        raise HTTPException(status_code=404, detail="ERR_IMAGE_NOT_FOUND")
 
     has_voted = any(est.user_id == current_user.id for est in db_img.estimates)
     is_owner = db_img.user_id == current_user.id
@@ -252,11 +252,11 @@ async def submit_vote(
     db_img = result.scalar_one_or_none()
 
     if not db_img:
-        raise HTTPException(status_code=404, detail="Image not found")
+        raise HTTPException(status_code=404, detail="ERR_IMAGE_NOT_FOUND")
 
     # 2. Check if user is owner
     if db_img.user_id == current_user.id:
-        raise HTTPException(status_code=403, detail="Non puoi votare per la tua stessa immagine.")
+        raise HTTPException(status_code=403, detail="ERR_VOTE_OWN_IMAGE")
 
     # 3. Check if already voted
     existing_vote = await db.execute(
@@ -266,7 +266,7 @@ async def submit_vote(
         )
     )
     if existing_vote.scalar_one_or_none():
-        raise HTTPException(status_code=400, detail="Hai già votato per questa immagine.")
+        raise HTTPException(status_code=400, detail="ERR_ALREADY_VOTED")
 
     # 4. Save vote
     new_estimate = DBBfEstimate(
@@ -278,4 +278,4 @@ async def submit_vote(
     db.add(new_estimate)
     await db.commit()
 
-    return {"message": "Voto salvato con successo", "estimate_id": new_estimate.id}
+    return {"message": "MSG_VOTE_SAVED", "estimate_id": new_estimate.id}

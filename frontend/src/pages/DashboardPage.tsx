@@ -16,6 +16,7 @@ import {
   ImageIcon
 } from "lucide-react";
 import api from "@/lib/api";
+import { useTranslation } from "react-i18next";
 
 interface HistoryItem {
   estimate_id: string;
@@ -33,6 +34,7 @@ interface HistoryItem {
 
 export default function DashboardPage() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<"photos" | "votes">("photos");
   
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -51,13 +53,13 @@ export default function DashboardPage() {
         setHistory(res.data);
       } catch (err) {
         console.error(err);
-        setError("Impossibile caricare le tue foto.");
+        setError(t("ui.dashboard.loadPhotosErr"));
       } finally {
         setIsLoadingHistory(false);
       }
     };
     fetchHistory();
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const fetchVotes = async () => {
@@ -75,41 +77,41 @@ export default function DashboardPage() {
   }, []);
 
   const handleDeletePhoto = async (imageId: string) => {
-    if (!window.confirm("Sei sicuro di voler eliminare questa immagine? I voti della community ad essa associati verranno cancellati in automatico.")) return;
+    if (!window.confirm(t("ui.dashboard.deletePhotoConfirm"))) return;
     
     try {
       await api.delete(`/api/auth/me/history/${imageId}`);
       setHistory((prev) => prev.filter((item) => item.image_id !== imageId));
     } catch (err) {
       console.error(err);
-      setError("Errore durante l'eliminazione dell'immagine.");
+      setError(t("ui.dashboard.deletePhotoErr"));
     }
   };
 
   const handleDeleteVote = async (estimateId: string) => {
-    if (!window.confirm("Sei sicuro di voler eliminare il tuo voto?")) return;
+    if (!window.confirm(t("ui.dashboard.deleteVoteConfirm"))) return;
     
     try {
       await api.delete(`/api/auth/me/votes/${estimateId}`);
       setVotes((prev) => prev.filter((item) => item.estimate_id !== estimateId));
     } catch (err) {
       console.error(err);
-      setError("Errore durante l'eliminazione del voto.");
+      setError(t("ui.dashboard.deleteVoteErr"));
     }
   };
 
   const getMuscleTierLabel = (tier: string) => {
     const labels: Record<string, string> = {
-      beginner: "Principiante",
-      intermediate: "Intermedio",
-      advanced: "Avanzato",
-      elite: "Elite / Pro",
+      beginner: t("ui.common.beginner"),
+      intermediate: t("ui.common.intermediate"),
+      advanced: t("ui.common.advanced"),
+      elite: t("ui.common.elite"),
     };
     return labels[tier] || tier;
   };
 
   const getGenderLabel = (g: string) => {
-    return g === "male" ? "Uomo" : "Donna";
+    return g === "male" ? t("ui.common.male") : t("ui.common.female");
   };
 
   const formatDate = (dateStr: string) => {
@@ -133,10 +135,10 @@ export default function DashboardPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
           <div>
             <h1 className="text-3xl font-extrabold text-white tracking-tight flex items-center gap-2">
-              La tua Dashboard <Sparkles className="w-6 h-6 text-emerald-400 animate-pulse" />
+              {t("ui.dashboard.title")} <Sparkles className="w-6 h-6 text-emerald-400 animate-pulse" />
             </h1>
             <p className="text-neutral-400 mt-1">
-              Visualizza le tue foto, le tue stime del body fat e i voti che hai dato nella community.
+              {t("ui.dashboard.subtitle")}
             </p>
           </div>
 
@@ -145,7 +147,7 @@ export default function DashboardPage() {
             className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-neutral-950 font-semibold shadow-lg shadow-emerald-500/10 hover:shadow-emerald-500/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
           >
             <Plus className="w-5 h-5 stroke-[2.5]" />
-            Nuovo Quiz
+            {t("ui.dashboard.newQuiz")}
           </Link>
         </div>
 
@@ -159,7 +161,7 @@ export default function DashboardPage() {
                 : "border-transparent text-neutral-400 hover:text-white"
             }`}
           >
-            <ImageIcon className="w-4 h-4" /> Le Mie Foto
+            <ImageIcon className="w-4 h-4" /> {t("ui.dashboard.myPhotos")}
           </button>
           <button
             onClick={() => setActiveTab("votes")}
@@ -169,7 +171,7 @@ export default function DashboardPage() {
                 : "border-transparent text-neutral-400 hover:text-white"
             }`}
           >
-            <Heart className="w-4 h-4" /> I Miei Voti
+            <Heart className="w-4 h-4" /> {t("ui.dashboard.myVotes")}
           </button>
         </div>
 
@@ -187,22 +189,22 @@ export default function DashboardPage() {
             {isLoadingHistory ? (
               <div className="flex flex-col items-center justify-center py-24 text-neutral-400">
                 <Loader2 className="w-10 h-10 animate-spin text-emerald-400 mb-4" />
-                <p>Caricamento delle tue foto...</p>
+                <p>{t("ui.dashboard.loadingPhotos")}</p>
               </div>
             ) : history.length === 0 ? (
               <div className="text-center py-20 bg-neutral-900/30 backdrop-blur-sm border border-neutral-900 rounded-3xl p-8 max-w-xl mx-auto">
                 <div className="w-16 h-16 bg-neutral-900 border border-neutral-800 rounded-2xl flex items-center justify-center mx-auto mb-6 text-neutral-400">
                   <Activity className="w-8 h-8" />
                 </div>
-                <h3 className="text-xl font-bold text-white mb-2">Nessuna foto trovata</h3>
+                <h3 className="text-xl font-bold text-white mb-2">{t("ui.dashboard.noPhotos")}</h3>
                 <p className="text-neutral-400 mb-8 max-w-sm mx-auto">
-                  Non hai ancora salvato nessuna stima. Fai il quiz visivo caricando una foto del tuo fisico per iniziare!
+                  {t("ui.dashboard.noPhotosDesc")}
                 </p>
                 <Link
                   to="/quiz"
                   className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-medium transition-colors"
                 >
-                  Fai il primo quiz <Plus className="w-5 h-5" />
+                  {t("ui.dashboard.firstQuiz")} <Plus className="w-5 h-5" />
                 </Link>
               </div>
             ) : (
@@ -248,7 +250,7 @@ export default function DashboardPage() {
                                 handleDeletePhoto(item.image_id);
                               }}
                               className="p-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 rounded-full transition-colors z-10 relative"
-                              title="Elimina foto"
+                              title={t("ui.dashboard.deletePhotoTitle")}
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -258,7 +260,7 @@ export default function DashboardPage() {
                         {/* BF Display */}
                         <div className="mb-6 hidden md:block">
                           <div className="text-xs text-neutral-400 uppercase tracking-wider font-semibold mb-0.5">
-                            Body Fat stimato
+                            {t("ui.dashboard.estimatedBf")}
                           </div>
                           <div className="text-4xl font-black bg-clip-text text-transparent bg-gradient-to-r from-white to-neutral-400">
                             {item.bf_value.toFixed(1)}%
@@ -270,7 +272,7 @@ export default function DashboardPage() {
                           <div className="flex items-center gap-2 text-neutral-300">
                             <User className="w-4 h-4 text-neutral-500" />
                             <span>
-                              {getGenderLabel(item.gender)}, {item.age} anni
+                              {getGenderLabel(item.gender)}, {item.age} {t("ui.common.years")}
                             </span>
                           </div>
                           
@@ -287,7 +289,7 @@ export default function DashboardPage() {
                           <div className="flex items-center gap-2 text-neutral-300 col-span-2">
                             <Dumbbell className="w-4 h-4 text-neutral-500" />
                             <span className="truncate">
-                              Muscolatura: {getMuscleTierLabel(item.muscle_tier)}
+                              {t("ui.gallery.muscle")}: {getMuscleTierLabel(item.muscle_tier)}
                             </span>
                           </div>
                         </div>
@@ -306,22 +308,22 @@ export default function DashboardPage() {
             {isLoadingVotes ? (
               <div className="flex flex-col items-center justify-center py-24 text-neutral-400">
                 <Loader2 className="w-10 h-10 animate-spin text-emerald-400 mb-4" />
-                <p>Caricamento dei tuoi voti...</p>
+                <p>{t("ui.dashboard.loadingVotes")}</p>
               </div>
             ) : votes.length === 0 ? (
               <div className="text-center py-20 bg-neutral-900/30 backdrop-blur-sm border border-neutral-900 rounded-3xl p-8 max-w-xl mx-auto">
                 <div className="w-16 h-16 bg-neutral-900 border border-neutral-800 rounded-2xl flex items-center justify-center mx-auto mb-6 text-neutral-400">
                   <Heart className="w-8 h-8" />
                 </div>
-                <h3 className="text-xl font-bold text-white mb-2">Nessun voto dato</h3>
+                <h3 className="text-xl font-bold text-white mb-2">{t("ui.dashboard.noVotes")}</h3>
                 <p className="text-neutral-400 mb-8 max-w-sm mx-auto">
-                  Non hai ancora votato nessuna foto della community. Visita la galleria e aiuta gli altri a stimare il loro Body Fat!
+                  {t("ui.dashboard.noVotesDesc")}
                 </p>
                 <Link
                   to="/gallery"
                   className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-medium transition-colors"
                 >
-                  Vai alla Galleria <Activity className="w-5 h-5" />
+                  {t("ui.dashboard.goToGallery")} <Activity className="w-5 h-5" />
                 </Link>
               </div>
             ) : (
@@ -329,11 +331,11 @@ export default function DashboardPage() {
                 <table className="w-full text-left text-sm">
                   <thead className="bg-neutral-950/50 border-b border-neutral-800 text-neutral-400 uppercase tracking-wider font-semibold text-xs">
                     <tr>
-                      <th className="p-4">Data</th>
-                      <th className="p-4">Foto</th>
-                      <th className="p-4">Fisico</th>
-                      <th className="p-4 text-center">Tuo Voto BF%</th>
-                      <th className="p-4 text-right">Azioni</th>
+                      <th className="p-4">{t("ui.dashboard.tableDate")}</th>
+                      <th className="p-4">{t("ui.dashboard.tablePhoto")}</th>
+                      <th className="p-4">{t("ui.dashboard.tablePhysique")}</th>
+                      <th className="p-4 text-center">{t("ui.dashboard.tableYourVote")}</th>
+                      <th className="p-4 text-right">{t("ui.dashboard.tableActions")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-800/50">
@@ -351,7 +353,7 @@ export default function DashboardPage() {
                         </td>
                         <td className="p-4 text-neutral-300">
                           <div className="flex flex-col gap-1">
-                            <span className="flex items-center gap-1.5"><User className="w-3 h-3 text-neutral-500"/> {getGenderLabel(v.gender)}, {v.age} anni</span>
+                            <span className="flex items-center gap-1.5"><User className="w-3 h-3 text-neutral-500"/> {getGenderLabel(v.gender)}, {v.age} {t("ui.common.years")}</span>
                             <span className="flex items-center gap-1.5"><Scale className="w-3 h-3 text-neutral-500"/> {v.weight}kg, {v.height}cm</span>
                           </div>
                         </td>
@@ -364,7 +366,7 @@ export default function DashboardPage() {
                           <button
                             onClick={() => handleDeleteVote(v.estimate_id)}
                             className="p-2 inline-flex items-center justify-center bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 rounded-xl transition-colors"
-                            title="Elimina voto"
+                            title={t("ui.dashboard.deleteVoteTitle")}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
