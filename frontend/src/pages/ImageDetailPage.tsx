@@ -11,7 +11,8 @@ import {
   AlertCircle,
   TrendingUp,
   Activity,
-  Calendar
+  Calendar,
+  Trash2
 } from "lucide-react";
 import api from "@/lib/api";
 import axios from "axios";
@@ -21,6 +22,7 @@ interface Estimate {
   bf_value: number;
   source: string;
   created_at: string;
+  is_mine: boolean;
 }
 
 interface ImageDetail {
@@ -88,6 +90,19 @@ export default function ImageDetailPage() {
       }
     } finally {
       setIsVoting(false);
+    }
+  };
+
+  const handleDeleteVote = async (estimateId: string) => {
+    if (!window.confirm("Sei sicuro di voler eliminare il tuo voto?")) return;
+    try {
+      await api.delete(`/api/auth/me/votes/${estimateId}`);
+      // Reload details to get updated estimates
+      const res = await api.get(`/api/gallery/${id}`);
+      setData(res.data);
+    } catch (err: unknown) {
+      console.error(err);
+      alert("Errore durante l'eliminazione del voto.");
     }
   };
 
@@ -271,8 +286,17 @@ export default function ImageDetailPage() {
                           {new Date(est.created_at).toLocaleDateString("it-IT")}
                         </span>
                       </div>
-                      <div className="text-xl font-black text-white">
+                      <div className="text-xl font-black text-white flex items-center gap-4">
                         {est.bf_value.toFixed(1)}%
+                        {est.is_mine && est.source === 'community_vote' && (
+                          <button
+                            onClick={() => handleDeleteVote(est.id)}
+                            className="p-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 rounded-lg transition-colors"
+                            title="Elimina il tuo voto"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}

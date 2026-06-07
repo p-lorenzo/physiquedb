@@ -26,6 +26,7 @@ class EstimateResponse(BaseModel):
     bf_value: float
     source: EstimateSource
     created_at: str
+    is_mine: bool | None = None
 
 class GalleryImage(BaseModel):
     image_id: UUID
@@ -232,7 +233,8 @@ async def get_gallery_image_detail(
                 id=est.id,
                 bf_value=est.bf_value,
                 source=est.source,
-                created_at=est.created_at.isoformat()
+                created_at=est.created_at.isoformat(),
+                is_mine=(est.user_id == current_user.id)
             ) for est in db_img.estimates
         ] if show_data else None
     )
