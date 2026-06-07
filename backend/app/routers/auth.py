@@ -301,6 +301,7 @@ async def get_my_history(
         select(DBBfEstimate, DBImage)
         .join(DBImage, DBImage.id == DBBfEstimate.image_id)
         .where(DBBfEstimate.user_id == current_user.id)
+        .where(DBImage.user_id == current_user.id)
         .order_by(DBBfEstimate.created_at.desc())
     )
     result = await db.execute(stmt)
