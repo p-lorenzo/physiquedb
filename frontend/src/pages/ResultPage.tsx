@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Sparkles, Mail } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 export default function ResultPage() {
   const location = useLocation();
+  const { t } = useTranslation();
 
   const [displayBf, setDisplayBf] = useState(0);
   const targetBf = location.state?.estimatedBf || 15.0; // fallback
@@ -37,7 +39,7 @@ export default function ResultPage() {
         </div>
         
         <h1 className="text-4xl md:text-5xl font-bold text-white">
-          La tua Stima Body Fat
+          {t("ui.result.title")}
         </h1>
         
         <div className="relative">
@@ -48,16 +50,16 @@ export default function ResultPage() {
         </div>
         
         <p className="text-xl text-neutral-300 max-w-lg mt-8">
-          Questa è una stima basata sul confronto visivo e sui tuoi dati antropometrici.
+          {t("ui.result.subtitle")}
         </p>
 
         <div className="mt-12 bg-neutral-900/50 backdrop-blur-xl border border-neutral-800 rounded-2xl p-8 max-w-lg w-full">
           <div className="flex items-center justify-center gap-4 mb-4 text-emerald-400">
             <Mail className="w-8 h-8" />
           </div>
-          <h2 className="text-2xl font-bold text-white mb-2">Non perdere i tuoi progressi</h2>
+          <h2 className="text-2xl font-bold text-white mb-2">{t("ui.result.saveProgress")}</h2>
           <p className="text-neutral-400">
-            Abbiamo inviato un'email all'indirizzo che hai inserito. Clicca sul link nell'email per impostare la tua password, salvare questo risultato nel tuo profilo e continuare a tracciare il tuo fisico!
+            {t("ui.result.saveDesc")}
           </p>
         </div>
         

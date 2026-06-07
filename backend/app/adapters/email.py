@@ -35,11 +35,10 @@ class ConsoleEmailAdapter(EmailPort):
         ---------------------------------------------------------
         [EMAIL SIMULATION]
         To: {recipient_email}
-        Subject: Completa la tua registrazione su PhysiqueDB
+        Subject: EMAIL_VERIFICATION_SUBJECT
         Body:
-        Grazie per aver completato il quiz!
-        Per salvare il tuo risultato e attivare il tuo account,
-        clicca sul link qui sotto e imposta la tua password:
+        EMAIL_VERIFICATION_BODY_PART1
+        EMAIL_VERIFICATION_BODY_PART2
 
         {verification_url}
         ---------------------------------------------------------
@@ -60,11 +59,10 @@ class ConsoleEmailAdapter(EmailPort):
         ---------------------------------------------------------
         [EMAIL SIMULATION]
         To: {recipient_email}
-        Subject: Nuovi risultati disponibili su PhysiqueDB
+        Subject: EMAIL_CLAIM_SUBJECT
         Body:
-        Hai appena completato un nuovo quiz?
-        Clicca sul link qui sotto, effettua il login (se necessario)
-        e aggiungi i nuovi risultati al tuo profilo:
+        EMAIL_CLAIM_BODY_PART1
+        EMAIL_CLAIM_BODY_PART2
 
         {claim_url}
         ---------------------------------------------------------

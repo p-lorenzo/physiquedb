@@ -13,10 +13,13 @@ import {
 import api from "@/lib/api";
 import axios from "axios";
 import { useAuthStore } from "@/lib/authStore";
+import { useTranslation } from "react-i18next";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
   const { user } = useAuthStore();
+  const { t } = useTranslation();
 
   const [formData, setFormData] = useState({
     email: user?.email || "",
@@ -38,6 +41,10 @@ export default function OnboardingPage() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  const handleSelectChange = (name: string, value: string) => {
+    setFormData({ ...formData, [name]: value });
+  };
+
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
@@ -49,7 +56,7 @@ export default function OnboardingPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!image) {
-      setError("Per favore carica una tua foto.");
+      setError(t("ui.onboarding.errorNoImage"));
       return;
     }
 
@@ -76,10 +83,10 @@ export default function OnboardingPage() {
       if (axios.isAxiosError(err)) {
         setError(
           err.response?.data?.detail ||
-            "Si è verificato un errore durante l'onboarding.",
+            t("ui.onboarding.errorOnboarding")
         );
       } else {
-        setError("Si è verificato un errore sconosciuto.");
+        setError(t("ui.onboarding.errorUnknown"));
       }
     } finally {
       setIsLoading(false);
@@ -91,10 +98,10 @@ export default function OnboardingPage() {
       <div className="max-w-xl w-full bg-neutral-900/50 backdrop-blur-xl border border-neutral-800 rounded-3xl p-8 shadow-2xl">
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-emerald-400 to-cyan-400">
-            PhysiqueDB
+            {t("ui.onboarding.title")}
           </h1>
           <p className="text-neutral-400 mt-2">
-            Inizia il tuo percorso. Scopri il tuo Body Fat %.
+            {t("ui.onboarding.subtitle")}
           </p>
         </div>
 
@@ -127,17 +134,17 @@ export default function OnboardingPage() {
                       <UploadCloud className="w-8 h-8 text-emerald-400" />
                     </div>
                     <p className="font-medium text-neutral-200">
-                      Trascina qui o clicca per caricare
+                      {t("ui.onboarding.dragDrop")}
                     </p>
                     <p className="text-sm text-neutral-500 mt-1">
-                      Scegli una foto frontale del tuo fisico (JPEG/PNG)
+                      {t("ui.onboarding.fileType")}
                     </p>
                   </>
                 )}
                 {imagePreview && (
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
                     <p className="font-medium text-white shadow-lg">
-                      Clicca per cambiare foto
+                      {t("ui.onboarding.changePhoto")}
                     </p>
                   </div>
                 )}
@@ -148,7 +155,7 @@ export default function OnboardingPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider flex items-center gap-2">
-                  <Mail className="w-3.5 h-3.5" /> Email
+                  <Mail className="w-3.5 h-3.5" /> {t("ui.onboarding.email")}
                 </label>
                 <input
                   required
@@ -158,13 +165,13 @@ export default function OnboardingPage() {
                   onChange={handleChange}
                   readOnly={!!user}
                   className={`w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${user ? 'opacity-50 cursor-not-allowed' : ''}`}
-                  placeholder="La tua email"
+                  placeholder={t("ui.onboarding.emailPlaceholder")}
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider flex items-center gap-2">
-                  <Activity className="w-3.5 h-3.5" /> Età
+                  <Activity className="w-3.5 h-3.5" /> {t("ui.onboarding.age")}
                 </label>
                 <input
                   required
@@ -180,39 +187,39 @@ export default function OnboardingPage() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider flex items-center gap-2">
-                  <User className="w-3.5 h-3.5" /> Genere
+                  <User className="w-3.5 h-3.5" /> {t("ui.onboarding.gender")}
                 </label>
-                <select
-                  name="gender"
+                <CustomSelect
                   value={formData.gender}
-                  onChange={handleChange}
-                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                >
-                  <option value="male">Uomo</option>
-                  <option value="female">Donna</option>
-                </select>
+                  onChange={(val) => handleSelectChange('gender', val)}
+                  buttonClassName="bg-neutral-950 px-4 py-3"
+                  options={[
+                    { value: "male", label: t("ui.common.male") },
+                    { value: "female", label: t("ui.common.female") }
+                  ]}
+                />
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider flex items-center gap-2">
-                  <Dumbbell className="w-3.5 h-3.5" /> Livello Muscolare
+                  <Dumbbell className="w-3.5 h-3.5" /> {t("ui.onboarding.muscleLevel")}
                 </label>
-                <select
-                  name="muscle_tier"
+                <CustomSelect
                   value={formData.muscle_tier}
-                  onChange={handleChange}
-                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                >
-                  <option value="beginner">Principiante</option>
-                  <option value="intermediate">Intermedio</option>
-                  <option value="advanced">Avanzato</option>
-                  <option value="elite">Elite / Pro</option>
-                </select>
+                  onChange={(val) => handleSelectChange('muscle_tier', val)}
+                  buttonClassName="bg-neutral-950 px-4 py-3"
+                  options={[
+                    { value: "beginner", label: t("ui.common.beginner") },
+                    { value: "intermediate", label: t("ui.common.intermediate") },
+                    { value: "advanced", label: t("ui.common.advanced") },
+                    { value: "elite", label: t("ui.common.elite") }
+                  ]}
+                />
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider flex items-center gap-2">
-                  <Ruler className="w-3.5 h-3.5" /> Altezza (cm)
+                  <Ruler className="w-3.5 h-3.5" /> {t("ui.onboarding.height")}
                 </label>
                 <input
                   required
@@ -228,7 +235,7 @@ export default function OnboardingPage() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider flex items-center gap-2">
-                  <Scale className="w-3.5 h-3.5" /> Peso (kg)
+                  <Scale className="w-3.5 h-3.5" /> {t("ui.onboarding.weight")}
                 </label>
                 <input
                   required
@@ -252,7 +259,7 @@ export default function OnboardingPage() {
           >
             <span className="absolute inset-0 bg-gradient-to-r from-emerald-500 to-cyan-500 opacity-70 group-hover:opacity-100 transition-opacity"></span>
             <div className="relative flex items-center justify-center gap-2 bg-neutral-950/80 backdrop-blur-sm px-6 py-4 rounded-xl text-white font-medium transition-colors group-hover:bg-transparent">
-              {isLoading ? "Creazione in corso..." : "Inizia il Quiz"}
+              {isLoading ? t("ui.onboarding.creating") : t("ui.onboarding.startQuiz")}
               {!isLoading && (
                 <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
               )}

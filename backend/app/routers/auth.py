@@ -97,7 +97,7 @@ async def get_current_user(
     """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Token di autenticazione non valido o scaduto.",
+        detail="ERR_INVALID_TOKEN",
         headers={"WWW-Authenticate": "Bearer"},
     )
 
@@ -165,7 +165,7 @@ async def register(
     if existing_user.scalar_one_or_none():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Un utente con questa email esiste già.",
+            detail="ERR_USER_EXISTS",
         )
 
     # Hash the password and create DB record
@@ -201,14 +201,14 @@ async def login(
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Credenziali non valide.",
+            detail="ERR_INVALID_CREDENTIALS",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
     if not db_user.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Account non ancora attivato. Controlla la tua email.",
+            detail="ERR_ACCOUNT_INACTIVE",
         )
 
     # Generate JWT
@@ -237,7 +237,7 @@ async def activate_account(
     if not db_user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Token di verifica non valido o scaduto.",
+            detail="ERR_INVALID_VERIFICATION_TOKEN",
         )
 
     # Set password and activate
@@ -345,7 +345,7 @@ async def delete_history_item(
     if not db_image:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Immagine non trovata o non autorizzato."
+            detail="ERR_IMAGE_NOT_FOUND"
         )
 
     await db.delete(db_image)
@@ -412,7 +412,7 @@ async def delete_vote(
     if not db_estimate:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Voto non trovato o non autorizzato."
+            detail="ERR_VOTE_NOT_FOUND"
         )
 
     await db.delete(db_estimate)
