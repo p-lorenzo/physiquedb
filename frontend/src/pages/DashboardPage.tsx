@@ -182,19 +182,19 @@ export default function DashboardPage() {
                         <Calendar className="w-3.5 h-3.5" />
                         {formatDate(item.created_at)}
                       </span>
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 uppercase font-bold tracking-wider">
-                        {item.source}
-                      </span>
+                      <div className="flex items-center gap-3">
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 uppercase font-bold tracking-wider">
+                          {item.source}
+                        </span>
+                        <button
+                          onClick={() => handleDelete(item.image_id)}
+                          className="p-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 rounded-full transition-colors"
+                          title="Elimina stima"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-
-                    {/* Delete button (absolute positioned top right) */}
-                    <button
-                      onClick={() => handleDelete(item.image_id)}
-                      className="absolute top-4 right-4 p-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 rounded-full transition-colors z-10"
-                      title="Elimina stima"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
 
                     {/* BF Display */}
                     <div className="mb-6 hidden md:block">
