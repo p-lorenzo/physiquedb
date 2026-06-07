@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import OnboardingPage from "./pages/OnboardingPage";
 import QuizPage from "./pages/QuizPage";
 import ResultPage from "./pages/ResultPage";
@@ -33,8 +33,9 @@ function App() {
       <Navbar />
       <main className="flex-1 flex flex-col">
         <Routes>
-          <Route path="/" element={<OnboardingPage />} />
-          <Route path="/quiz" element={<QuizPage />} />
+          <Route path="/" element={<Navigate to="/quiz" replace />} />
+          <Route path="/quiz" element={<OnboardingPage />} />
+          <Route path="/quiz/session" element={<QuizPage />} />
           <Route path="/result/:imageId" element={<ResultPage />} />
           <Route path="/verify" element={<VerifyPage />} />
           <Route path="/login" element={<LoginPage />} />

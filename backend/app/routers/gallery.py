@@ -6,7 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, func, select, desc, asc
+from sqlalchemy import and_, func, select, desc, asc, case
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -111,7 +111,7 @@ async def get_gallery(
         func.count(DBBfEstimate.id).label("vote_count"),
         func.avg(DBBfEstimate.bf_value).label("average_bf"),
         func.sum(
-            func.cast(DBBfEstimate.user_id == current_user.id, func.Integer())  # 1 if user voted, 0 otherwise
+            case((DBBfEstimate.user_id == current_user.id, 1), else_=0)
         ).label("user_voted_count")
     ).outerjoin(DBBfEstimate, DBBfEstimate.image_id == DBImage.id)
 
