@@ -1,4 +1,4 @@
-.PHONY: up-local up-staging recreate-db recreate-staging-db test seed-db seed-test seed-staging-db
+.PHONY: up-local up-staging recreate-db recreate-staging-db test seed-db seed-test seed-staging-db test-extremes sync-staging clean-orphans clean-orphans-staging
 
 up-local:
 	@echo "Avvio ambiente LOCALE (DB Docker, Backend & Frontend su Host)..."
@@ -40,6 +40,22 @@ seed-test:
 	@echo "🌱 Esecuzione seeding di test (LIMIT=$(LIMIT))..."
 	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures.py --limit $(or $(LIMIT),5)"
 
+test-extremes:
+	@echo "🔥 Generazione 5 casi estremi agli antipodi..."
+	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures.py --test-extremes"
+
 seed-staging-db:
 	@echo "🌱 Esecuzione dello script di seeding sul database di STAGING..."
 	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.staging && set +a && python scripts/seed_fixtures.py"
+
+sync-staging:
+	@echo "🔄 Sincronizzazione Database e Immagini: Locale -> Staging..."
+	bash -c "cd backend && source .venv/bin/activate && python scripts/sync_to_staging.py"
+
+clean-orphans:
+	@echo "🧹 Pulizia immagini orfane (Ambiente LOCALE)..."
+	bash -c "cd backend && source .venv/bin/activate && python scripts/clean_orphaned_images.py"
+
+clean-orphans-staging:
+	@echo "🧹 Pulizia immagini orfane (Ambiente STAGING)..."
+	bash -c "cd backend && source .venv/bin/activate && python scripts/clean_orphaned_images.py --staging"
