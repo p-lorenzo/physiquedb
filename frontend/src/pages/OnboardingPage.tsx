@@ -65,10 +65,10 @@ export default function OnboardingPage() {
         headers: { "Content-Type": "multipart/form-data" },
       });
       // Pass the optimized image and form data to the quiz
-      navigate("/quiz", {
+      navigate("/quiz/session", {
         state: {
-          onboardingData: formData,
-          optimizedImage: res.data.optimized_image,
+          pendingQuizId: res.data.pending_quiz_id,
+          email: formData.email,
         },
       });
     } catch (err: unknown) {
