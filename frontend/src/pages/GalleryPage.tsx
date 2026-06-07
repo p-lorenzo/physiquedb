@@ -53,7 +53,8 @@ export default function GalleryPage() {
     max_age: searchParams.get("max_age") || "",
     min_weight: searchParams.get("min_weight") || "",
     max_weight: searchParams.get("max_weight") || "",
-    sort_by: searchParams.get("sort_by") || "uploaded_at",
+    muscle_tier: searchParams.get("muscle_tier") || "",
+    sort_by_with_dir: searchParams.get("sort_by_with_dir") || "uploaded_at_desc",
   });
 
   const page = parseInt(searchParams.get("page") || "1", 10);
@@ -64,17 +65,31 @@ export default function GalleryPage() {
         setIsLoading(true);
         setError("");
         
-        // Build query string
+        // Build query string directly from searchParams
         const params = new URLSearchParams();
         params.append("page", page.toString());
         params.append("limit", "12");
         
-        if (filters.gender) params.append("gender", filters.gender);
-        if (filters.min_age) params.append("min_age", filters.min_age);
-        if (filters.max_age) params.append("max_age", filters.max_age);
-        if (filters.min_weight) params.append("min_weight", filters.min_weight);
-        if (filters.max_weight) params.append("max_weight", filters.max_weight);
-        if (filters.sort_by) params.append("sort_by", filters.sort_by);
+        const gender = searchParams.get("gender");
+        const minAge = searchParams.get("min_age");
+        const maxAge = searchParams.get("max_age");
+        const minWeight = searchParams.get("min_weight");
+        const maxWeight = searchParams.get("max_weight");
+        const muscleTier = searchParams.get("muscle_tier");
+        const sortWithDir = searchParams.get("sort_by_with_dir") || "uploaded_at_desc";
+
+        if (gender) params.append("gender", gender);
+        if (minAge) params.append("min_age", minAge);
+        if (maxAge) params.append("max_age", maxAge);
+        if (minWeight) params.append("min_weight", minWeight);
+        if (maxWeight) params.append("max_weight", maxWeight);
+        if (muscleTier) params.append("muscle_tiers", muscleTier);
+        
+        const sortParts = sortWithDir.split("_");
+        const dir = sortParts.pop(); // 'asc' or 'desc'
+        const sortBy = sortParts.join("_");
+        params.append("sort_by", sortBy);
+        params.append("sort_desc", dir === "desc" ? "true" : "false");
 
         const res = await api.get(`/api/gallery?${params.toString()}`);
         setData(res.data);
@@ -159,12 +174,27 @@ export default function GalleryPage() {
               </div>
 
               <div className="space-y-2">
+                <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">Muscolatura</label>
+                <select name="muscle_tier" value={filters.muscle_tier} onChange={handleFilterChange} className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500/50">
+                  <option value="">Tutti</option>
+                  <option value="beginner">Principiante</option>
+                  <option value="intermediate">Intermedio</option>
+                  <option value="advanced">Avanzato</option>
+                  <option value="elite">Elite / Pro</option>
+                </select>
+              </div>
+
+              <div className="space-y-2">
                 <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">Ordina Per</label>
-                <select name="sort_by" value={filters.sort_by} onChange={handleFilterChange} className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500/50">
-                  <option value="uploaded_at">Più recenti</option>
-                  <option value="vote_count">Più votati</option>
-                  <option value="age">Età (decrescente)</option>
-                  <option value="weight">Peso (decrescente)</option>
+                <select name="sort_by_with_dir" value={filters.sort_by_with_dir} onChange={handleFilterChange} className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500/50">
+                  <option value="uploaded_at_desc">Più recenti</option>
+                  <option value="uploaded_at_asc">Meno recenti</option>
+                  <option value="vote_count_desc">Più votati</option>
+                  <option value="vote_count_asc">Meno votati</option>
+                  <option value="age_desc">Età (maggiore-minore)</option>
+                  <option value="age_asc">Età (minore-maggiore)</option>
+                  <option value="weight_desc">Peso (maggiore-minore)</option>
+                  <option value="weight_asc">Peso (minore-maggiore)</option>
                 </select>
               </div>
             </div>
