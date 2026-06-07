@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route } from "react-router-dom";
 import OnboardingPage from "./pages/OnboardingPage";
 import QuizPage from "./pages/QuizPage";
 import ResultPage from "./pages/ResultPage";
@@ -8,6 +8,7 @@ import LoginPage from "./pages/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
 import GalleryPage from "./pages/GalleryPage";
 import ImageDetailPage from "./pages/ImageDetailPage";
+import LandingPage from "./pages/LandingPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Navbar from "./components/Navbar";
 import { useAuthStore } from "./lib/authStore";
@@ -33,7 +34,7 @@ function App() {
       <Navbar />
       <main className="flex-1 flex flex-col">
         <Routes>
-          <Route path="/" element={<Navigate to="/quiz" replace />} />
+          <Route path="/" element={<LandingPage />} />
           <Route path="/quiz" element={<OnboardingPage />} />
           <Route path="/quiz/session" element={<QuizPage />} />
           <Route path="/result/:imageId" element={<ResultPage />} />
