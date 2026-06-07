@@ -26,7 +26,7 @@ UPLOADS_DIR = os.getenv("UPLOADS_DIR", DEFAULT_UPLOADS_DIR)
 
 def build_prompt(
     gender: Gender, age: int, height: float, weight: float, bf: float, tier: MuscleTier, image_id: str
-) -> str:
+) -> tuple[str, str]:
     gender_str = "man" if gender == Gender.MALE else "woman"
 
     BACKGROUNDS = [
@@ -46,25 +46,54 @@ def build_prompt(
         "scientific body composition study photograph, clinical biometric reference image, front-facing documentary photography, neutral diagnostic lighting, unedited research paper figure"
     ]
 
-    import hashlib
-    hash_val = int(hashlib.md5(image_id.encode()).hexdigest(), 16)
-    bg_idx = hash_val % len(BACKGROUNDS)
-    style_idx = (hash_val // len(BACKGROUNDS)) % len(STYLES)
+    import random
+    rng = random.Random(image_id)
 
-    background = BACKGROUNDS[bg_idx]
-    style = STYLES[style_idx]
+    background = rng.choice(BACKGROUNDS)
+    style = rng.choice(STYLES)
+
+    ETHNICITIES = [
+        "Caucasian", "African American", "Hispanic", "Asian", "South Asian", 
+        "Middle Eastern", "Mixed Race", "Mediterranean", "Scandinavian", "Indigenous"
+    ]
+    
+    MALE_HAIR = [
+        "short buzz cut, clean shaven", "messy curly hair, short beard", "bald head, thick lumberjack beard",
+        "slicked back hair, stubble", "medium length wavy hair, clean shaven", "fade haircut, neatly trimmed goatee",
+        "long hair tied in a man bun, stubble", "crew cut, mustache", "dreadlocks, short beard",
+        "short spiky hair, clean shaven"
+    ]
+    
+    FEMALE_HAIR = [
+        "long straight blonde hair", "short bob cut brunette hair", "curly red hair", "messy bun tied up hair",
+        "ponytail", "braided hair", "pixie cut", "shoulder length wavy black hair", "long dyed pastel pink hair",
+        "afro hair"
+    ]
+
+    ethnicity = rng.choice(ETHNICITIES)
+    hair_style = rng.choice(MALE_HAIR) if gender == Gender.MALE else rng.choice(FEMALE_HAIR)
 
     # Prompt ottimizzato per SDXL e RealVisXL
     base = (
         f"raw photo, extreme realistic, dslr, high quality, film grain, Fujifilm XT4. "
         f"full body shot, standing, head to toe, wide angle lens. "
-        f"A {age} years old {gender_str} with {bf}% body fat ({bf}% BF), {background}. {style}."
+        f"A {age} years old {ethnicity} {gender_str}, {height}cm tall, weighing {weight}kg, "
+        f"with {hair_style}, with {bf}% body fat ({bf}% BF), {background}. {style}."
     )
 
     attire = (
-        "shirtless, topless, muscular torso, wearing gym shorts"
+        "shirtless, topless, wearing gym shorts"
         if gender == Gender.MALE
-        else "wearing tight sports bra and fitness shorts, exposing midsection"
+        else "wearing sports bra and fitness shorts, exposing midsection"
+    )
+
+    # Negative prompt base per SDXL
+    negative_prompt = (
+        "face close up, headshot, portrait, cropped head, cropped feet, "
+        "shirt, tshirt, clothing on torso, (extra limbs), (deformed hands), (extra fingers), "
+        "fused fingers, doubled limbs, cross-eyed, deformed iris, blurry, low quality, "
+        "mutated, missing limbs, watermark, text, signature, drawing, "
+        "illustration, 3d render, cartoon, anime, doll"
     )
 
     if gender == Gender.MALE:
@@ -76,8 +105,12 @@ def build_prompt(
             bf_desc = "fit, toned, flat stomach, healthy body fat"
         elif bf < 25.0:
             bf_desc = "average build, soft midsection, slight love handles"
+        elif bf < 35.0:
+            bf_desc = "chubby, overweight, soft belly, high body fat, thick waist, no abs, smooth skin"
+            negative_prompt += ", abs, six pack, defined muscles, shredded, muscular, visible veins, athletic, ripped, bodybuilder, bad anatomy"
         else:
-            bf_desc = "overweight, high body fat, large belly, thick waist"
+            bf_desc = "obese, very high body fat, large round belly, man boobs, thick torso, flabby"
+            negative_prompt += ", abs, six pack, defined muscles, shredded, muscular, visible veins, athletic, ripped, bodybuilder, bad anatomy"
     else:
         if bf < 16.0:
             bf_desc = "extremely shredded fitness model, visible abs, very lean"
@@ -87,33 +120,34 @@ def build_prompt(
             bf_desc = "healthy fit build, flat stomach, soft curves"
         elif bf < 33.0:
             bf_desc = "soft physique, curvy, slightly chubby"
+        elif bf < 40.0:
+            bf_desc = "overweight, high body fat, thick midsection, soft belly"
+            negative_prompt += ", abs, six pack, defined muscles, shredded, muscular, ripped, fitness model, bad anatomy"
         else:
-            bf_desc = "overweight, high body fat, thick midsection"
+            bf_desc = "obese, very high body fat, large belly, thick torso"
+            negative_prompt += ", abs, six pack, defined muscles, shredded, muscular, ripped, fitness model, bad anatomy"
 
     tier_desc = ""
-    if tier == MuscleTier.BEGINNER:
-        tier_desc = "average muscle mass, natural frame"
-    elif tier == MuscleTier.INTERMEDIATE:
-        tier_desc = "noticeable muscle mass, wide shoulders, weightlifter build"
-    elif tier in [MuscleTier.ADVANCED, MuscleTier.ELITE]:
-        tier_desc = "massive bodybuilder physique, huge muscles, heavy muscle density"
+    # Evitiamo di enfatizzare i muscoli se la BF è troppo alta, altrimenti confonde SDXL
+    if bf < 25.0:
+        if tier == MuscleTier.BEGINNER:
+            tier_desc = "average muscle mass, natural frame"
+        elif tier == MuscleTier.INTERMEDIATE:
+            tier_desc = "noticeable muscle mass, wide shoulders, weightlifter build"
+        elif tier in [MuscleTier.ADVANCED, MuscleTier.ELITE]:
+            tier_desc = "massive bodybuilder physique, huge muscles, heavy muscle density"
+    else:
+        if tier in [MuscleTier.ADVANCED, MuscleTier.ELITE]:
+            tier_desc = "underlying muscle mass covered by a thick layer of fat, powerlifter build, bulky"
 
-    return f"{base} {attire}, {bf_desc}, {tier_desc}. Sharp focus, natural lighting."
+    positive_prompt = f"{base} {attire}, {bf_desc}, {tier_desc}. Sharp focus, natural lighting."
+    return positive_prompt, negative_prompt
 
 
 async def generate_and_save_image(
-    image_id: str, prompt: str, output_dir: str = UPLOADS_DIR
+    image_id: str, prompt: str, negative_prompt: str, output_dir: str = UPLOADS_DIR
 ) -> str:
     os.makedirs(output_dir, exist_ok=True)
-
-    # Negative prompt per SDXL
-    negative_prompt = (
-        "face close up, headshot, portrait, cropped head, cropped feet, "
-        "shirt, tshirt, clothing on torso, (extra limbs), (deformed hands), (extra fingers), "
-        "fused fingers, doubled limbs, cross-eyed, deformed iris, blurry, low quality, "
-        "bad anatomy, mutated, missing limbs, watermark, text, signature, drawing, "
-        "illustration, 3d render, cartoon, anime, doll"
-    )
 
     # Workflow API di ComfyUI ottimizzato per RealVisXL Lightning (6 step, CFG 2.0)
     # Genera nativamente a 768x1152 (verticale ideale per SDXL full-body)
@@ -240,6 +274,7 @@ async def seed_fixtures(
     skip_ai: bool = False,
     overwrite: bool = False,
     specific_combo: dict = None,
+    test_extremes: bool = False,
 ):
     print(f"⚠️  Connessione al database: {engine.url}")
 
@@ -275,6 +310,15 @@ async def seed_fixtures(
         # 1. Prepariamo le combinazioni
         if specific_combo:
             all_combinations = [specific_combo]
+        elif test_extremes:
+            print("🚀 Modalità TEST EXTREMES attivata: Generazione di 5 soggetti agli antipodi.")
+            all_combinations = [
+                {"gender": Gender.MALE, "tier": MuscleTier.BEGINNER, "h": 160.0, "w": 60.0, "bf": 5.0, "age": 20},
+                {"gender": Gender.MALE, "tier": MuscleTier.ELITE, "h": 190.0, "w": 100.0, "bf": 10.0, "age": 30},
+                {"gender": Gender.MALE, "tier": MuscleTier.BEGINNER, "h": 175.0, "w": 100.0, "bf": 60.0, "age": 45},
+                {"gender": Gender.FEMALE, "tier": MuscleTier.ADVANCED, "h": 175.0, "w": 80.0, "bf": 15.0, "age": 25},
+                {"gender": Gender.FEMALE, "tier": MuscleTier.BEGINNER, "h": 160.0, "w": 90.0, "bf": 50.0, "age": 55},
+            ]
         else:
             heights = [160.0, 175.0, 190.0]
             weights = [60.0, 80.0, 100.0]
@@ -320,6 +364,9 @@ async def seed_fixtures(
         count = 0
         skipped = 0
         for combo in batch:
+            # Assicuriamoci che il valore bf rispetti il check constraint DB (2.0 - 60.0)
+            combo["bf"] = max(2.0, min(60.0, combo["bf"]))
+
             # Controllo esistenza
             if not overwrite:
                 # Cerchiamo se esiste già una combinazione identica
@@ -349,7 +396,7 @@ async def seed_fixtures(
 
             # Generazione immagine
             if not skip_ai:
-                prompt = build_prompt(
+                pos_prompt, neg_prompt = build_prompt(
                     combo["gender"],
                     combo["age"],
                     combo["h"],
@@ -365,7 +412,7 @@ async def seed_fixtures(
                 )
                 try:
                     # Ora usiamo direttamente l'async
-                    storage_path = await generate_and_save_image(str(img_id), prompt)
+                    storage_path = await generate_and_save_image(str(img_id), pos_prompt, neg_prompt)
                     img_time = time.perf_counter() - start_time_img
                     generation_times.append(img_time)
                     print(f" ✅ ({img_time:.2f}s)")
@@ -429,6 +476,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--overwrite-existing", action="store_true", help="Rigenera anche se esistente"
     )
+    parser.add_argument(
+        "--test-extremes", action="store_true", help="Genera 5 combinazioni fisse agli antipodi per testing"
+    )
 
     # Argomenti per combo specifica
     parser.add_argument("--age", type=int, help="Età per combo specifica")
@@ -445,20 +495,20 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    # Prepariamo la combo specifica se tutti i campi sono forniti
+    # Prepariamo la combo specifica se almeno un campo è fornito
+    specific_args = [args.bf, args.height, args.weight, args.gender, args.muscle_tier, args.age]
     specific = None
-    if all(
-        [args.age, args.bf, args.height, args.weight, args.gender, args.muscle_tier]
-    ):
+    if any(arg is not None for arg in specific_args):
+        # Imposta default logici per i campi non forniti per completare la combo
         specific = {
-            "age": args.age,
-            "bf": args.bf,
-            "h": args.height,
-            "w": args.weight,
-            "gender": Gender.MALE if args.gender == "m" else Gender.FEMALE,
-            "tier": MuscleTier[args.muscle_tier.upper()],
+            "age": args.age if args.age is not None else 25,
+            "bf": args.bf if args.bf is not None else 15.0,
+            "h": args.height if args.height is not None else 180.0,
+            "w": args.weight if args.weight is not None else 80.0,
+            "gender": Gender.MALE if (args.gender or "m") == "m" else Gender.FEMALE,
+            "tier": MuscleTier[(args.muscle_tier or "intermediate").upper()],
         }
-        print(f"🎯 Modalità combo specifica attivata: {args.gender}, {args.bf}% BF")
+        print(f"🎯 Modalità combo specifica attivata: {specific['gender'].name}, {specific['bf']}% BF")
 
     asyncio.run(
         seed_fixtures(
@@ -467,5 +517,6 @@ if __name__ == "__main__":
             skip_ai=args.skip_ai,
             overwrite=args.overwrite_existing,
             specific_combo=specific,
+            test_extremes=args.test_extremes,
         )
     )
