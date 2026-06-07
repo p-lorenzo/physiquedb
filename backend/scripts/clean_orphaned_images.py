@@ -10,16 +10,19 @@ from sqlalchemy import select
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from app.adapters.database import async_session_factory
-from app.adapters.db_models import DBImage
+from app.adapters.db_models import DBImage, DBPendingQuiz
 
 async def clean_orphaned_images():
     print("🔍 Avvio ricerca immagini orfane...")
     
-    # 1. Recupera tutte le chiavi valide dal DB
+    # 1. Recupera tutte le chiavi valide dal DB (Sia attive che pending)
     async with async_session_factory() as session:
-        result = await session.execute(select(DBImage.storage_key))
+        result_img = await session.execute(select(DBImage.storage_key))
+        result_pending = await session.execute(select(DBPendingQuiz.storage_key))
+        
         # Usiamo un set per una ricerca iper-veloce O(1)
-        valid_keys = set(row[0] for row in result.all())
+        valid_keys = set(row[0] for row in result_img.all())
+        valid_keys.update(row[0] for row in result_pending.all())
     
     print(f"📊 Chiavi valide presenti nel database: {len(valid_keys)}")
 

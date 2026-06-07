@@ -132,3 +132,9 @@ class LocalStorageAdapter(ImageStoragePort):
             
         # This assumes the backend mounts the /uploads directory statically
         return f"http://localhost:8000/uploads/{storage_key}"
+
+def get_storage_adapter() -> ImageStoragePort:
+    if os.getenv("ENVIRONMENT") == "local":
+        return LocalStorageAdapter()
+    return CloudflareR2Adapter()
+

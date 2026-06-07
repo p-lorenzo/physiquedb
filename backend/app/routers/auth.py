@@ -24,7 +24,7 @@ from app.core.security import (
     get_password_hash,
     verify_password,
 )
-from app.routers.quiz import get_storage_adapter
+from app.adapters.storage import get_storage_adapter
 from app.domain.ports import ImageStoragePort
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -117,6 +117,32 @@ async def get_current_user(
         raise credentials_exception
 
     return db_user
+
+
+async def get_optional_current_user(
+    token: str | None = Depends(OAuth2PasswordBearer(tokenUrl="api/auth/login", auto_error=False)),
+    db: AsyncSession = Depends(get_db_session),
+) -> DBUser | None:
+    """
+    Dependency that optionally decodes the incoming JWT token.
+    Returns the DBUser if valid, None if not provided or invalid.
+    """
+    if not token:
+        return None
+
+    try:
+        payload = decode_access_token(token)
+        if payload is None:
+            return None
+            
+        sub = payload.get("sub")
+        if not isinstance(sub, str):
+            return None
+            
+        result = await db.execute(select(DBUser).where(DBUser.email == sub))
+        return result.scalar_one_or_none()
+    except Exception:
+        return None
 
 
 # ── Endpoints ───────────────────────────────────────────
