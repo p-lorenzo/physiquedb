@@ -14,8 +14,8 @@ from app.adapters.db_models import Base, DBBfEstimate, DBImage, DBUser
 from app.domain.models import EstimateSource, Gender, MuscleTier
 
 # --- CONFIGURATION ---
-# Porta predefinita di ComfyUI è 8188
-COMFY_API_URL = os.getenv("COMFY_API_URL", "http://127.0.0.1:8188")
+# Ora punta al container ComfyUI locale
+COMFY_API_URL = os.getenv("COMFY_API_URL", "http://imagen.fisholab.it")
 DEFAULT_UPLOADS_DIR = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "uploads")
 )
@@ -25,7 +25,13 @@ UPLOADS_DIR = os.getenv("UPLOADS_DIR", DEFAULT_UPLOADS_DIR)
 
 
 def build_prompt(
-    gender: Gender, age: int, height: float, weight: float, bf: float, tier: MuscleTier, image_id: str
+    gender: Gender,
+    age: int,
+    height: float,
+    weight: float,
+    bf: float,
+    tier: MuscleTier,
+    image_id: str,
 ) -> tuple[str, str]:
     gender_str = "man" if gender == Gender.MALE else "woman"
 
@@ -38,40 +44,64 @@ def build_prompt(
         "standing in front of a neutral gray wall",
         "physique check photo in a fitness studio",
         "mirror selfie in a hotel room",
-        "physique check in front of a full-length mirror"
+        "physique check in front of a full-length mirror",
     ]
 
     STYLES = [
         "spontaneous amateur snapshot, physique update, like an online fitness community forum post on Reddit, r/progresspics, realistic lighting, non-professional photography",
-        "scientific body composition study photograph, clinical biometric reference image, front-facing documentary photography, neutral diagnostic lighting, unedited research paper figure"
+        "scientific body composition study photograph, clinical biometric reference image, front-facing documentary photography, neutral diagnostic lighting, unedited research paper figure",
     ]
 
     import random
+
     rng = random.Random(image_id)
 
     background = rng.choice(BACKGROUNDS)
     style = rng.choice(STYLES)
 
     ETHNICITIES = [
-        "Caucasian", "African American", "Hispanic", "Asian", "South Asian", 
-        "Middle Eastern", "Mixed Race", "Mediterranean", "Scandinavian", "Indigenous"
+        "Caucasian",
+        "African American",
+        "Hispanic",
+        "Asian",
+        "South Asian",
+        "Middle Eastern",
+        "Mixed Race",
+        "Mediterranean",
+        "Scandinavian",
+        "Indigenous",
     ]
-    
+
     MALE_HAIR = [
-        "short buzz cut, clean shaven", "messy curly hair, short beard", "bald head, thick lumberjack beard",
-        "slicked back hair, stubble", "medium length wavy hair, clean shaven", "fade haircut, neatly trimmed goatee",
-        "long hair tied in a man bun, stubble", "crew cut, mustache", "dreadlocks, short beard",
-        "short spiky hair, clean shaven"
+        "short buzz cut, clean shaven",
+        "messy curly hair, short beard",
+        "bald head, thick lumberjack beard",
+        "slicked back hair, stubble",
+        "medium length wavy hair, clean shaven",
+        "fade haircut, neatly trimmed goatee",
+        "long hair tied in a man bun, stubble",
+        "crew cut, mustache",
+        "dreadlocks, short beard",
+        "short spiky hair, clean shaven",
     ]
-    
+
     FEMALE_HAIR = [
-        "long straight blonde hair", "short bob cut brunette hair", "curly red hair", "messy bun tied up hair",
-        "ponytail", "braided hair", "pixie cut", "shoulder length wavy black hair", "long dyed pastel pink hair",
-        "afro hair"
+        "long straight blonde hair",
+        "short bob cut brunette hair",
+        "curly red hair",
+        "messy bun tied up hair",
+        "ponytail",
+        "braided hair",
+        "pixie cut",
+        "shoulder length wavy black hair",
+        "long dyed pastel pink hair",
+        "afro hair",
     ]
 
     ethnicity = rng.choice(ETHNICITIES)
-    hair_style = rng.choice(MALE_HAIR) if gender == Gender.MALE else rng.choice(FEMALE_HAIR)
+    hair_style = (
+        rng.choice(MALE_HAIR) if gender == Gender.MALE else rng.choice(FEMALE_HAIR)
+    )
 
     # Prompt ottimizzato per SDXL e RealVisXL
     base = (
@@ -97,12 +127,16 @@ def build_prompt(
     )
 
     if gender == Gender.MALE:
-        if bf < 10.0:
-            bf_desc = "shredded, extreme muscle definition, visible vascularity, deep abs, paper thin skin"
-        elif bf < 15.0:
-            bf_desc = "lean, athletic, defined six pack, clear muscle separation"
+        if bf < 6.0:
+            bf_desc = "freakishly peeled, 0% body fat, extremely dry grainy skin, anatomy chart muscle striations, deepest cuts, maximum vascularity, glute striations, bodybuilding stage ready"
+        elif bf < 9.0:
+            bf_desc = "extremely shredded, deep cut six pack abs, paper thin skin, clear muscle striations, highly vascular, aesthetic fitness model"
+        elif bf < 12.0:
+            bf_desc = "very lean, clear six pack abs, sharp muscle separation, athletic, aesthetic physique"
+        elif bf < 14.0:
+            bf_desc = "lean, visible abs, good muscle definition, athletic build, beach body"
         elif bf < 20.0:
-            bf_desc = "fit, toned, flat stomach, healthy body fat"
+            bf_desc = "fit, toned, flat stomach, healthy body fat, slight muscle definition"
         elif bf < 25.0:
             bf_desc = "average build, soft midsection, slight love handles"
         elif bf < 35.0:
@@ -135,12 +169,16 @@ def build_prompt(
         elif tier == MuscleTier.INTERMEDIATE:
             tier_desc = "noticeable muscle mass, wide shoulders, weightlifter build"
         elif tier in [MuscleTier.ADVANCED, MuscleTier.ELITE]:
-            tier_desc = "massive bodybuilder physique, huge muscles, heavy muscle density"
+            tier_desc = (
+                "massive bodybuilder physique, huge muscles, heavy muscle density"
+            )
     else:
         if tier in [MuscleTier.ADVANCED, MuscleTier.ELITE]:
             tier_desc = "underlying muscle mass covered by a thick layer of fat, powerlifter build, bulky"
 
-    positive_prompt = f"{base} {attire}, {bf_desc}, {tier_desc}. Sharp focus, natural lighting."
+    positive_prompt = (
+        f"{base} {attire}, {bf_desc}, {tier_desc}. Sharp focus, natural lighting."
+    )
     return positive_prompt, negative_prompt
 
 
@@ -149,77 +187,61 @@ async def generate_and_save_image(
 ) -> str:
     os.makedirs(output_dir, exist_ok=True)
 
-    # Workflow API di ComfyUI ottimizzato per RealVisXL Lightning (6 step, CFG 2.0)
+    # Workflow API di ComfyUI aggiornato per GTM_UltimateBlend_XL_v25 (SDXL standard: 30 step, CFG 7.0)
     # Genera nativamente a 768x1152 (verticale ideale per SDXL full-body)
     workflow = {
         "1": {
             "class_type": "CheckpointLoaderSimple",
             "inputs": {
-                "ckpt_name": "RealVisXL_V4.0_Lightning.safetensors"
-            }
+                # Assicurati che il nome coincida col file effettivo nella cartella models/checkpoints
+                "ckpt_name": "GTM_UltimateBlend_XL_v25.safetensors"
+            },
         },
         "2": {
             "class_type": "EmptyLatentImage",
-            "inputs": {
-                "width": 768,
-                "height": 1152,
-                "batch_size": 1
-            }
+            "inputs": {"width": 768, "height": 1152, "batch_size": 1},
         },
         "3": {
             "class_type": "CLIPTextEncode",
-            "inputs": {
-                "clip": ["1", 1],
-                "text": prompt
-            }
+            "inputs": {"clip": ["1", 1], "text": prompt},
         },
         "4": {
             "class_type": "CLIPTextEncode",
-            "inputs": {
-                "clip": ["1", 1],
-                "text": negative_prompt
-            }
+            "inputs": {"clip": ["1", 1], "text": negative_prompt},
         },
         "5": {
             "class_type": "KSampler",
             "inputs": {
                 "seed": int(time.time() * 1000) % 1125899906842624,
-                "steps": 6,          # RealVisXL Lightning richiede 4-8 step
-                "cfg": 2.0,           # CFG ideale per Lightning (non superare 2.0 per evitare bruciature)
-                "sampler_name": "dpmpp_sde",
-                "scheduler": "sgm_uniform",
+                "steps": 35,  # Abbassato a 35 per un buon bilanciamento tempo/qualità
+                "cfg": 5.0,  # CFG standard per SDXL
+                "sampler_name": "dpmpp_2m",
+                "scheduler": "karras",
                 "denoise": 1.0,
                 "model": ["1", 0],
                 "positive": ["3", 0],
                 "negative": ["4", 0],
-                "latent_image": ["2", 0]
-            }
+                "latent_image": ["2", 0],
+            },
         },
         "6": {
             "class_type": "VAEDecode",
-            "inputs": {
-                "samples": ["5", 0],
-                "vae": ["1", 2]
-            }
+            "inputs": {"samples": ["5", 0], "vae": ["1", 2]},
         },
         "7": {
             "class_type": "SaveImage",
-            "inputs": {
-                "filename_prefix": f"PhysiqueDB_{image_id}",
-                "images": ["6", 0]
-            }
-        }
+            "inputs": {"filename_prefix": f"PhysiqueDB_{image_id}", "images": ["6", 0]},
+        },
     }
 
     client_id = str(uuid4())
-    payload = {
-        "prompt": workflow,
-        "client_id": client_id
-    }
+    payload = {"prompt": workflow, "client_id": client_id}
 
     async with httpx.AsyncClient() as client:
         # 1. Invio del workflow a ComfyUI
-        response = await client.post(f"{COMFY_API_URL}/prompt", json=payload, timeout=30)
+        response = await client.post(
+            f"{COMFY_API_URL}/prompt", json=payload, timeout=30
+        )
         response.raise_for_status()
         prompt_data = response.json()
         prompt_id = prompt_data["prompt_id"]
@@ -231,11 +253,13 @@ async def generate_and_save_image(
             history_response = await client.get(f"{COMFY_API_URL}/history/{prompt_id}")
             history_response.raise_for_status()
             history = history_response.json()
-            
+
             # Se la chiave prompt_id appare nell'history, l'elaborazione è completata
             if prompt_id in history:
                 outputs = history[prompt_id].get("outputs", {})
-                save_node_output = outputs.get("7", {})  # Il nostro SaveImage è il nodo "7"
+                save_node_output = outputs.get(
+                    "7", {}
+                )  # Il nostro SaveImage è il nodo "7"
                 if "images" in save_node_output:
                     image_info = save_node_output["images"][0]
                     filename = image_info["filename"]
@@ -245,12 +269,10 @@ async def generate_and_save_image(
             raise RuntimeError("Nessuna immagine restituita da ComfyUI")
 
         # 3. Download dell'immagine generata dall'endpoint /view
-        view_params = {
-            "filename": filename,
-            "subfolder": "",
-            "type": "output"
-        }
-        image_response = await client.get(f"{COMFY_API_URL}/view", params=view_params, timeout=60)
+        view_params = {"filename": filename, "subfolder": "", "type": "output"}
+        image_response = await client.get(
+            f"{COMFY_API_URL}/view", params=view_params, timeout=60
+        )
         image_response.raise_for_status()
         image_bytes = image_response.read()
 
@@ -262,7 +284,6 @@ async def generate_and_save_image(
         f.write(image_bytes)
 
     return filename_local
-
 
 
 # --- SEEDING LOGIC ---
@@ -311,13 +332,50 @@ async def seed_fixtures(
         if specific_combo:
             all_combinations = [specific_combo]
         elif test_extremes:
-            print("🚀 Modalità TEST EXTREMES attivata: Generazione di 5 soggetti agli antipodi.")
+            print(
+                "🚀 Modalità TEST EXTREMES attivata: Generazione di 5 soggetti agli antipodi."
+            )
             all_combinations = [
-                {"gender": Gender.MALE, "tier": MuscleTier.BEGINNER, "h": 160.0, "w": 60.0, "bf": 5.0, "age": 20},
-                {"gender": Gender.MALE, "tier": MuscleTier.ELITE, "h": 190.0, "w": 100.0, "bf": 10.0, "age": 30},
-                {"gender": Gender.MALE, "tier": MuscleTier.BEGINNER, "h": 175.0, "w": 100.0, "bf": 60.0, "age": 45},
-                {"gender": Gender.FEMALE, "tier": MuscleTier.ADVANCED, "h": 175.0, "w": 80.0, "bf": 15.0, "age": 25},
-                {"gender": Gender.FEMALE, "tier": MuscleTier.BEGINNER, "h": 160.0, "w": 90.0, "bf": 50.0, "age": 55},
+                {
+                    "gender": Gender.MALE,
+                    "tier": MuscleTier.BEGINNER,
+                    "h": 160.0,
+                    "w": 60.0,
+                    "bf": 5.0,
+                    "age": 20,
+                },
+                {
+                    "gender": Gender.MALE,
+                    "tier": MuscleTier.ELITE,
+                    "h": 190.0,
+                    "w": 100.0,
+                    "bf": 10.0,
+                    "age": 30,
+                },
+                {
+                    "gender": Gender.MALE,
+                    "tier": MuscleTier.BEGINNER,
+                    "h": 175.0,
+                    "w": 100.0,
+                    "bf": 60.0,
+                    "age": 45,
+                },
+                {
+                    "gender": Gender.FEMALE,
+                    "tier": MuscleTier.ADVANCED,
+                    "h": 175.0,
+                    "w": 80.0,
+                    "bf": 15.0,
+                    "age": 25,
+                },
+                {
+                    "gender": Gender.FEMALE,
+                    "tier": MuscleTier.BEGINNER,
+                    "h": 160.0,
+                    "w": 90.0,
+                    "bf": 50.0,
+                    "age": 55,
+                },
             ]
         else:
             heights = [160.0, 175.0, 190.0]
@@ -412,7 +470,9 @@ async def seed_fixtures(
                 )
                 try:
                     # Ora usiamo direttamente l'async
-                    storage_path = await generate_and_save_image(str(img_id), pos_prompt, neg_prompt)
+                    storage_path = await generate_and_save_image(
+                        str(img_id), pos_prompt, neg_prompt
+                    )
                     img_time = time.perf_counter() - start_time_img
                     generation_times.append(img_time)
                     print(f" ✅ ({img_time:.2f}s)")
@@ -477,12 +537,16 @@ if __name__ == "__main__":
         "--overwrite-existing", action="store_true", help="Rigenera anche se esistente"
     )
     parser.add_argument(
-        "--test-extremes", action="store_true", help="Genera 5 combinazioni fisse agli antipodi per testing"
+        "--test-extremes",
+        action="store_true",
+        help="Genera 5 combinazioni fisse agli antipodi per testing",
     )
 
     # Argomenti per combo specifica
     parser.add_argument("--age", type=int, help="Età per combo specifica")
-    parser.add_argument("--bf", type=float, help="Percentuale di Body Fat per combo specifica")
+    parser.add_argument(
+        "--bf", type=float, help="Percentuale di Body Fat per combo specifica"
+    )
     parser.add_argument("--height", type=float, help="Altezza (cm) per combo specifica")
     parser.add_argument("--weight", type=float, help="Peso (kg) per combo specifica")
     parser.add_argument("--gender", type=str, choices=["m", "f"], help="Genere (m/f)")
@@ -496,7 +560,14 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     # Prepariamo la combo specifica se almeno un campo è fornito
-    specific_args = [args.bf, args.height, args.weight, args.gender, args.muscle_tier, args.age]
+    specific_args = [
+        args.bf,
+        args.height,
+        args.weight,
+        args.gender,
+        args.muscle_tier,
+        args.age,
+    ]
     specific = None
     if any(arg is not None for arg in specific_args):
         # Imposta default logici per i campi non forniti per completare la combo
@@ -508,7 +579,9 @@ if __name__ == "__main__":
             "gender": Gender.MALE if (args.gender or "m") == "m" else Gender.FEMALE,
             "tier": MuscleTier[(args.muscle_tier or "intermediate").upper()],
         }
-        print(f"🎯 Modalità combo specifica attivata: {specific['gender'].name}, {specific['bf']}% BF")
+        print(
+            f"🎯 Modalità combo specifica attivata: {specific['gender'].name}, {specific['bf']}% BF"
+        )
 
     asyncio.run(
         seed_fixtures(
