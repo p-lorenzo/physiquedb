@@ -8,6 +8,7 @@ import LoginPage from "./pages/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
 import GalleryPage from "./pages/GalleryPage";
 import ImageDetailPage from "./pages/ImageDetailPage";
+import UploadPage from "./pages/UploadPage";
 import LandingPage from "./pages/LandingPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Navbar from "./components/Navbar";
@@ -37,32 +38,33 @@ function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/quiz" element={<OnboardingPage />} />
           <Route path="/quiz/session" element={<QuizPage />} />
+          <Route path="/upload" element={<UploadPage />} />
           <Route path="/result/:imageId" element={<ResultPage />} />
           <Route path="/verify" element={<VerifyPage />} />
           <Route path="/login" element={<LoginPage />} />
-          <Route 
-            path="/dashboard" 
+          <Route
+            path="/dashboard"
             element={
               <ProtectedRoute>
                 <DashboardPage />
               </ProtectedRoute>
-            } 
+            }
           />
-          <Route 
-            path="/gallery" 
+          <Route
+            path="/gallery"
             element={
               <ProtectedRoute>
                 <GalleryPage />
               </ProtectedRoute>
-            } 
+            }
           />
-          <Route 
-            path="/gallery/:id" 
+          <Route
+            path="/gallery/:id"
             element={
               <ProtectedRoute>
                 <ImageDetailPage />
               </ProtectedRoute>
-            } 
+            }
           />
         </Routes>
       </main>
@@ -71,4 +73,3 @@ function App() {
 }
 
 export default App;
-

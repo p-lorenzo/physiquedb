@@ -17,15 +17,15 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.database import get_db_session
-from app.adapters.db_models import DBUser, DBImage, DBBfEstimate, DBPendingQuiz
-from app.domain.models import EstimateSource
+from app.adapters.db_models import DBBfEstimate, DBImage, DBPendingImage, DBUser
+from app.adapters.storage import get_storage_adapter
 from app.core.security import (
     create_access_token,
     decode_access_token,
     get_password_hash,
     verify_password,
 )
-from app.adapters.storage import get_storage_adapter
+from app.domain.models import EstimateSource
 from app.domain.ports import ImageStoragePort
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -121,7 +121,9 @@ async def get_current_user(
 
 
 async def get_optional_current_user(
-    token: str | None = Depends(OAuth2PasswordBearer(tokenUrl="api/auth/login", auto_error=False)),
+    token: str | None = Depends(
+        OAuth2PasswordBearer(tokenUrl="api/auth/login", auto_error=False)
+    ),
     db: AsyncSession = Depends(get_db_session),
 ) -> DBUser | None:
     """
@@ -135,11 +137,11 @@ async def get_optional_current_user(
         payload = decode_access_token(token)
         if payload is None:
             return None
-            
+
         sub = payload.get("sub")
         if not isinstance(sub, str):
             return None
-            
+
         result = await db.execute(select(DBUser).where(DBUser.email == sub))
         return result.scalar_one_or_none()
     except Exception:
@@ -245,13 +247,13 @@ async def activate_account(
     db_user.is_active = True
     db_user.verification_token = None  # Burn the token
 
-    # Convert all pending quizzes for this user
-    pending_quizzes_result = await db.execute(
-        select(DBPendingQuiz).where(DBPendingQuiz.user_id == db_user.id)
+    # Convert all pending images for this user
+    pending_result = await db.execute(
+        select(DBPendingImage).where(DBPendingImage.user_id == db_user.id)
     )
-    pending_quizzes = pending_quizzes_result.scalars().all()
+    pending_images = pending_result.scalars().all()
 
-    for pending in pending_quizzes:
+    for pending in pending_images:
         db_image = DBImage(
             user_id=db_user.id,
             storage_key=pending.storage_key,
@@ -264,13 +266,14 @@ async def activate_account(
         db.add(db_image)
         await db.flush()  # To get db_image.id
 
-        estimate = DBBfEstimate(
-            image_id=db_image.id,
-            user_id=db_user.id,
-            bf_value=pending.estimated_bf,
-            source=EstimateSource.QUIZ,
-        )
-        db.add(estimate)
+        if pending.estimated_bf is not None:
+            estimate = DBBfEstimate(
+                image_id=db_image.id,
+                user_id=db_user.id,
+                bf_value=pending.estimated_bf,
+                source=pending.source,
+            )
+            db.add(estimate)
         await db.delete(pending)
 
     await db.flush()
@@ -310,19 +313,21 @@ async def get_my_history(
     history = []
     for est, img in rows:
         image_url = await storage.get_image_url(img.storage_key)
-        history.append({
-            "estimate_id": est.id,
-            "bf_value": est.bf_value,
-            "source": est.source,
-            "created_at": est.created_at,
-            "image_id": img.id,
-            "image_url": image_url,
-            "age": img.age,
-            "gender": img.gender,
-            "height": img.height,
-            "weight": img.weight,
-            "muscle_tier": img.muscle_tier,
-        })
+        history.append(
+            {
+                "estimate_id": est.id,
+                "bf_value": est.bf_value,
+                "source": est.source,
+                "created_at": est.created_at,
+                "image_id": img.id,
+                "image_url": image_url,
+                "age": img.age,
+                "gender": img.gender,
+                "height": img.height,
+                "weight": img.weight,
+                "muscle_tier": img.muscle_tier,
+            }
+        )
     return history
 
 
@@ -338,14 +343,15 @@ async def delete_history_item(
     The physical file on S3/Cloudflare will be deleted later by the cron job.
     """
     result = await db.execute(
-        select(DBImage).where(DBImage.id == image_id, DBImage.user_id == current_user.id)
+        select(DBImage).where(
+            DBImage.id == image_id, DBImage.user_id == current_user.id
+        )
     )
     db_image = result.scalar_one_or_none()
 
     if not db_image:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="ERR_IMAGE_NOT_FOUND"
+            status_code=status.HTTP_404_NOT_FOUND, detail="ERR_IMAGE_NOT_FOUND"
         )
 
     await db.delete(db_image)
@@ -375,19 +381,21 @@ async def get_my_votes(
     history = []
     for est, img in rows:
         image_url = await storage.get_image_url(img.storage_key)
-        history.append({
-            "estimate_id": est.id,
-            "bf_value": est.bf_value,
-            "source": est.source,
-            "created_at": est.created_at,
-            "image_id": img.id,
-            "image_url": image_url,
-            "age": img.age,
-            "gender": img.gender,
-            "height": img.height,
-            "weight": img.weight,
-            "muscle_tier": img.muscle_tier,
-        })
+        history.append(
+            {
+                "estimate_id": est.id,
+                "bf_value": est.bf_value,
+                "source": est.source,
+                "created_at": est.created_at,
+                "image_id": img.id,
+                "image_url": image_url,
+                "age": img.age,
+                "gender": img.gender,
+                "height": img.height,
+                "weight": img.weight,
+                "muscle_tier": img.muscle_tier,
+            }
+        )
     return history
 
 
@@ -404,15 +412,14 @@ async def delete_vote(
         select(DBBfEstimate).where(
             DBBfEstimate.id == estimate_id,
             DBBfEstimate.user_id == current_user.id,
-            DBBfEstimate.source == EstimateSource.COMMUNITY_VOTE
+            DBBfEstimate.source == EstimateSource.COMMUNITY_VOTE,
         )
     )
     db_estimate = result.scalar_one_or_none()
 
     if not db_estimate:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="ERR_VOTE_NOT_FOUND"
+            status_code=status.HTTP_404_NOT_FOUND, detail="ERR_VOTE_NOT_FOUND"
         )
 
     await db.delete(db_estimate)

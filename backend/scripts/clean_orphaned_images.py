@@ -1,29 +1,36 @@
 import asyncio
 import os
 import sys
-from pathlib import Path
+
+from dotenv import load_dotenv
+
+# Carica le variabili d'ambiente PRIMA di importare i moduli app
+if "--staging" in sys.argv:
+    load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env.staging"))
+else:
+    load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env.local"))
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+from app.adapters.database import async_session_factory
+from app.adapters.db_models import DBImage, DBPendingImage
 from boto3 import client
 from botocore.config import Config
 from sqlalchemy import select
 
-# È necessario impostare il path corretto per l'import dei moduli
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-
-from app.adapters.database import async_session_factory
-from app.adapters.db_models import DBImage, DBPendingQuiz
 
 async def clean_orphaned_images():
     print("🔍 Avvio ricerca immagini orfane...")
-    
+
     # 1. Recupera tutte le chiavi valide dal DB (Sia attive che pending)
     async with async_session_factory() as session:
         result_img = await session.execute(select(DBImage.storage_key))
-        result_pending = await session.execute(select(DBPendingQuiz.storage_key))
-        
+        result_pending = await session.execute(select(DBPendingImage.storage_key))
+
         # Usiamo un set per una ricerca iper-veloce O(1)
         valid_keys = set(row[0] for row in result_img.all())
         valid_keys.update(row[0] for row in result_pending.all())
-    
+
     print(f"📊 Chiavi valide presenti nel database: {len(valid_keys)}")
 
     # 2. Setup client R2
@@ -47,14 +54,14 @@ async def clean_orphaned_images():
     )
 
     print(f"📡 Scansione degli oggetti nel bucket '{bucket}' in corso...")
-    
+
     # 3. Usa il paginatore per recuperare tutti i file nel bucket
-    paginator = s3.get_paginator('list_objects_v2')
+    paginator = s3.get_paginator("list_objects_v2")
     pages = paginator.paginate(Bucket=bucket)
-    
+
     orphans = []
     total_objects = 0
-    
+
     for page in pages:
         if "Contents" in page:
             for obj in page["Contents"]:
@@ -63,7 +70,7 @@ async def clean_orphaned_images():
                 # Se la chiave nel bucket non esiste nel database, è orfana
                 if key not in valid_keys:
                     orphans.append(key)
-    
+
     print(f"📦 Totale oggetti trovati in R2: {total_objects}")
     print(f"🗑️ Immagini orfane da eliminare: {len(orphans)}")
 
@@ -72,27 +79,23 @@ async def clean_orphaned_images():
         return
 
     print("⏳ Eliminazione in corso...")
-    
+
     # 4. Elimina in lotti da 1000 (limite massimo di S3 delete_objects)
     deleted_count = 0
     for i in range(0, len(orphans), 1000):
-        batch = orphans[i:i+1000]
-        delete_request = {'Objects': [{'Key': k} for k in batch]}
+        batch = orphans[i : i + 1000]
+        delete_request = {"Objects": [{"Key": k} for k in batch]}
         response = s3.delete_objects(Bucket=bucket, Delete=delete_request)
-        deleted_count += len(response.get('Deleted', []))
+        deleted_count += len(response.get("Deleted", []))
         print(f"   -> Eliminati {deleted_count}/{len(orphans)}...")
 
     print("✅ Pulizia completata con successo!")
 
+
 if __name__ == "__main__":
-    from dotenv import load_dotenv
-    
-    # Carica l'ambiente corretto in base ai parametri
     if "--staging" in sys.argv:
-        load_dotenv(".env.staging")
         print("🔧 Ambiente: STAGING")
     else:
-        load_dotenv(".env.local")
         print("💻 Ambiente: LOCALE")
-        
+
     asyncio.run(clean_orphaned_images())
