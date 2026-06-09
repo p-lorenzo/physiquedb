@@ -18,113 +18,9 @@ COMFY_API_URL = os.getenv("COMFY_API_URL", "http://imagen.fisholab.it")
 DEFAULT_UPLOADS_DIR = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "uploads")
 )
-{
-  "3": {
-    "inputs": {
-      "seed": 1116775320851719,
-      "steps": 50,
-      "cfg": 8,
-      "sampler_name": "euler",
-      "scheduler": "normal",
-      "denoise": 1,
-      "model": [
-        "13",
-        0
-      ],
-      "positive": [
-        "6",
-        0
-      ],
-      "negative": [
-        "7",
-        0
-      ],
-      "latent_image": [
-        "5",
-        0
-      ]
-    },
-    "class_type": "KSampler",
-    "_meta": {
-      "title": "KSampler"
-    }
-  },
-  "5": {
-    "inputs": {
-      "width": 1024,
-      "height": 1024,
-      "batch_size": 1
-    },
-    "class_type": "EmptyLatentImage",
-    "_meta": {
-      "title": "Empty Latent Image"
-    }
-  },
-  "6": {
-    "inputs": {
-      "text": "RAW photo, mirror selfie of a shirtless man, faceless, 15% body fat, well defined abs, boxer briefs, dim bathroom lighting, highly detailed, 8k resolution, realistic skin",
-      "clip": [
-        "13",
-        1
-      ]
-    },
-    "class_type": "CLIPTextEncode",
-    "_meta": {
-      "title": "CLIP Text Encode (Prompt)"
-    }
-  },
-  "7": {
-    "inputs": {
-      "text": "text, watermark",
-      "clip": [
-        "13",
-        1
-      ]
-    },
-    "class_type": "CLIPTextEncode",
-    "_meta": {
-      "title": "CLIP Text Encode (Prompt)"
-    }
-  },
-  "8": {
-    "inputs": {
-      "samples": [
-        "3",
-        0
-      ],
-      "vae": [
-        "13",
-        2
-      ]
-    },
-    "class_type": "VAEDecode",
-    "_meta": {
-      "title": "VAE Decode"
-    }
-  },
-  "9": {
-    "inputs": {
-      "filename_prefix": "ComfyUI",
-      "images": [
-        "8",
-        0
-      ]
-    },
-    "class_type": "SaveImage",
-    "_meta": {
-      "title": "Save Image"
-    }
-  },
-  "13": {
-    "inputs": {
-      "ckpt_name": "epiCRealism_NaturalSinRC1VAE.safetensors"
-    },
-    "class_type": "CheckpointLoaderSimple",
-    "_meta": {
-      "title": "Load Checkpoint"
-    }
-  }
-}# Workflow esportato da ComfyUI con: Workflow → Export (API)
+UPLOADS_DIR = os.getenv("UPLOADS_DIR", DEFAULT_UPLOADS_DIR)
+
+# Workflow esportato da ComfyUI con: Workflow → Export (API)
 WORKFLOW_FILE = os.path.join(os.path.dirname(__file__), "workflow_epicrealism.json")
 
 
@@ -296,6 +192,8 @@ def build_prompt(
         f"{base} {attire}, {bf_desc}, {tier_desc}. Natural lighting, sharp focus."
     )
     return positive_prompt, negative_prompt
+
+
 def _load_workflow() -> dict:
     """Carica il workflow dal file JSON (formato API export)."""
     import json
@@ -304,7 +202,7 @@ def _load_workflow() -> dict:
         return json.load(f)
 
 
-2def _patch_workflow_prompts(
+def _patch_workflow_prompts(
     workflow: dict, positive_prompt: str, negative_prompt: str, seed: int
 ) -> dict:
     """
