@@ -1,0 +1,27 @@
+meta {
+  name: Upload Onboarding
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/upload/onboarding
+  body: multipartForm
+  auth: none
+}
+
+docs {
+  Valida e ottimizza l'immagine tramite AI (LLaVA/Moondream).
+  Ritorna l'immagine ottimizzata in Base64 senza salvare nulla a DB.
+  Stesso meccanismo del Quiz Onboarding ma per il flusso di upload manuale.
+}
+
+body:multipart-form {
+  email: upload_test@example.com
+  age: 30
+  gender: male
+  height: 178.0
+  weight: 82.5
+  muscle_tier: advanced
+  image: @file(placeholder.jpg)
+}

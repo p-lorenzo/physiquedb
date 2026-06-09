@@ -1,0 +1,34 @@
+meta {
+  name: Upload Complete
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/upload/complete
+  body: json
+  auth: none
+}
+
+docs {
+  Completa l'upload atomico: crea l'utente (se non esiste), carica l'immagine
+  su R2 e salva un BfEstimate con source=MANUAL_ENTRY se bf_value è fornito.
+
+  Per utenti non autenticati, salva come PendingImage e invia email di verifica.
+  Per utenti autenticati, salva direttamente Image + BfEstimate nel profilo.
+
+  bf_value è opzionale: se omesso, l'immagine viene salvata senza stima BF%.
+}
+
+body:json {
+  {
+    "email": "upload_complete@example.com",
+    "age": 28,
+    "gender": "female",
+    "height": 165.0,
+    "weight": 58.0,
+    "muscle_tier": "beginner",
+    "image_base64": "data:image/jpeg;base64,...",
+    "bf_value": 22.0
+  }
+}
