@@ -21,6 +21,9 @@ DEFAULT_UPLOADS_DIR = os.path.abspath(
 )
 UPLOADS_DIR = os.getenv("UPLOADS_DIR", DEFAULT_UPLOADS_DIR)
 
+# File workflow Flux esportato dalla GUI di ComfyUI
+WORKFLOW_FILE = os.path.join(os.path.dirname(__file__), "workflow_flux.json")
+
 # --- FUNZIONI AI ---
 
 
@@ -103,12 +106,12 @@ def build_prompt(
         rng.choice(MALE_HAIR) if gender == Gender.MALE else rng.choice(FEMALE_HAIR)
     )
 
-    # Prompt ottimizzato per SDXL e RealVisXL
+    # Prompt ottimizzato per Flux (linguaggio naturale, non keyword-heavy)
     base = (
-        f"raw photo, extreme realistic, dslr, high quality, film grain, Fujifilm XT4. "
-        f"full body shot, standing, head to toe, wide angle lens. "
-        f"A {age} years old {ethnicity} {gender_str}, {height}cm tall, weighing {weight}kg, "
-        f"with {hair_style}, with {bf}% body fat ({bf}% BF), {background}. {style}."
+        f"A full body photograph of a {age} years old {ethnicity} {gender_str}, "
+        f"{height}cm tall, weighing {weight}kg, with {hair_style}, "
+        f"with approximately {bf}% body fat. {background}. "
+        f"The photo has {style}."
     )
 
     attire = (
@@ -117,12 +120,11 @@ def build_prompt(
         else "wearing sports bra and fitness shorts, exposing midsection"
     )
 
-    # Negative prompt base per SDXL
+    # Negative prompt per Flux (concetti da evitare)
     negative_prompt = (
         "face close up, headshot, portrait, cropped head, cropped feet, "
-        "shirt, tshirt, clothing on torso, (extra limbs), (deformed hands), (extra fingers), "
-        "fused fingers, doubled limbs, cross-eyed, deformed iris, blurry, low quality, "
-        "mutated, missing limbs, watermark, text, signature, drawing, "
+        "shirt, tshirt, clothing on torso, extra limbs, deformed hands, extra fingers, "
+        "blurry, low quality, watermark, text, signature, drawing, "
         "illustration, 3d render, cartoon, anime, doll"
     )
 
@@ -134,9 +136,13 @@ def build_prompt(
         elif bf < 12.0:
             bf_desc = "very lean, clear six pack abs, sharp muscle separation, athletic, aesthetic physique"
         elif bf < 14.0:
-            bf_desc = "lean, visible abs, good muscle definition, athletic build, beach body"
+            bf_desc = (
+                "lean, visible abs, good muscle definition, athletic build, beach body"
+            )
         elif bf < 20.0:
-            bf_desc = "fit, toned, flat stomach, healthy body fat, slight muscle definition"
+            bf_desc = (
+                "fit, toned, flat stomach, healthy body fat, slight muscle definition"
+            )
         elif bf < 25.0:
             bf_desc = "average build, soft midsection, slight love handles"
         elif bf < 35.0:
@@ -177,68 +183,104 @@ def build_prompt(
             tier_desc = "underlying muscle mass covered by a thick layer of fat, powerlifter build, bulky"
 
     positive_prompt = (
-        f"{base} {attire}, {bf_desc}, {tier_desc}. Sharp focus, natural lighting."
+        f"{base} {attire}, {bf_desc}, {tier_desc}. Natural lighting, sharp focus."
     )
     return positive_prompt, negative_prompt
+
+
+def _load_workflow() -> dict:
+    """Carica il workflow Flux dal file JSON esportato dalla GUI."""
+    import json
+
+    with open(WORKFLOW_FILE) as f:
+        return json.load(f)
+
+
+def _patch_workflow_prompts(
+    workflow: dict, positive_prompt: str, negative_prompt: str, seed: int
+) -> dict:
+    """
+    Sostituisce i prompt nel workflow Flux.
+    Cerca tutti i nodi CLIPTextEncode: il primo (con titolo 'Positive' o senza titolo)
+    riceve il positive_prompt, il secondo il negative_prompt.
+    Aggiorna anche il seed nel nodo KSampler/RandomNoise se presente.
+    """
+    import copy
+
+    workflow = copy.deepcopy(workflow)
+
+    # Trova e classifica i nodi CLIPTextEncode
+    text_encode_nodes = []
+    for node_id, node in workflow.items():
+        if node.get("class_type") == "CLIPTextEncode":
+            node_meta = node.get("_meta", {})
+            title = node_meta.get("title", "")
+            text_encode_nodes.append((node_id, node, title))
+
+    if len(text_encode_nodes) < 1:
+        raise RuntimeError("Nessun nodo CLIPTextEncode trovato nel workflow Flux")
+
+    # Ordina: il Positive Prompt viene prima (o per titolo o per ordine di apparizione)
+    pos_node = neg_node = None
+    for node_id, node, title in text_encode_nodes:
+        title_lower = title.lower()
+        if "positive" in title_lower:
+            pos_node = (node_id, node)
+        elif "negative" in title_lower:
+            neg_node = (node_id, node)
+
+    if pos_node is None:
+        # Il primo nodo CLIPTextEncode è il positive prompt
+        pos_node = text_encode_nodes[0][:2]
+        # Il secondo (se esiste) è il negative
+        if len(text_encode_nodes) > 1:
+            neg_node = text_encode_nodes[1][:2]
+    elif neg_node is None and len(text_encode_nodes) > 1:
+        # Prendi il primo nodo che non è positive come negative
+        for nid, node, title in text_encode_nodes:
+            if nid != pos_node[0]:
+                neg_node = (nid, node)
+                break
+
+    # Sostituisci i prompt
+    if pos_node:
+        pos_node[1]["inputs"]["text"] = positive_prompt
+        print(f"   ✓ Positive prompt → nodo {pos_node[0]}")
+    if neg_node:
+        neg_node[1]["inputs"]["text"] = negative_prompt
+        print(f"   ✓ Negative prompt → nodo {neg_node[0]}")
+
+    # Aggiorna il seed (cerca KSampler, KSamplerAdvanced o RandomNoise)
+    for node_id, node in workflow.items():
+        class_type = node.get("class_type", "")
+        if "Sampler" in class_type or class_type == "RandomNoise":
+            if "seed" in node.get("inputs", {}):
+                node["inputs"]["seed"] = seed
+                print(f"   ✓ Seed={seed} → nodo {node_id} ({class_type})")
+                break
+
+    return workflow
 
 
 async def generate_and_save_image(
     image_id: str, prompt: str, negative_prompt: str, output_dir: str = UPLOADS_DIR
 ) -> str:
+    """
+    Genera un'immagine tramite ComfyUI usando il workflow Flux salvato da GUI.
+    Carica workflow_flux.json, sostituisce i prompt e il seed, e invia a ComfyUI.
+    """
     os.makedirs(output_dir, exist_ok=True)
 
-    # Workflow API di ComfyUI aggiornato per GTM_UltimateBlend_XL_v25 (SDXL standard: 30 step, CFG 7.0)
-    # Genera nativamente a 768x1152 (verticale ideale per SDXL full-body)
-    workflow = {
-        "1": {
-            "class_type": "CheckpointLoaderSimple",
-            "inputs": {
-                # Assicurati che il nome coincida col file effettivo nella cartella models/checkpoints
-                "ckpt_name": "GTM_UltimateBlend_XL_v25.safetensors"
-            },
-        },
-        "2": {
-            "class_type": "EmptyLatentImage",
-            "inputs": {"width": 768, "height": 1152, "batch_size": 1},
-        },
-        "3": {
-            "class_type": "CLIPTextEncode",
-            "inputs": {"clip": ["1", 1], "text": prompt},
-        },
-        "4": {
-            "class_type": "CLIPTextEncode",
-            "inputs": {"clip": ["1", 1], "text": negative_prompt},
-        },
-        "5": {
-            "class_type": "KSampler",
-            "inputs": {
-                "seed": int(time.time() * 1000) % 1125899906842624,
-                "steps": 35,  # Abbassato a 35 per un buon bilanciamento tempo/qualità
-                "cfg": 5.0,  # CFG standard per SDXL
-                "sampler_name": "dpmpp_2m",
-                "scheduler": "karras",
-                "denoise": 1.0,
-                "model": ["1", 0],
-                "positive": ["3", 0],
-                "negative": ["4", 0],
-                "latent_image": ["2", 0],
-            },
-        },
-        "6": {
-            "class_type": "VAEDecode",
-            "inputs": {"samples": ["5", 0], "vae": ["1", 2]},
-        },
-        "7": {
-            "class_type": "SaveImage",
-            "inputs": {"filename_prefix": f"PhysiqueDB_{image_id}", "images": ["6", 0]},
-        },
-    }
+    # Carica e patcha il workflow
+    workflow = _load_workflow()
+    seed = int(time.time() * 1000) % 1125899906842624
+    workflow = _patch_workflow_prompts(workflow, prompt, negative_prompt, seed)
 
     client_id = str(uuid4())
     payload = {"prompt": workflow, "client_id": client_id}
 
     async with httpx.AsyncClient() as client:
-        # 1. Invio del workflow a ComfyUI
+        # 1. Invia il workflow a ComfyUI
         response = await client.post(
             f"{COMFY_API_URL}/prompt", json=payload, timeout=30
         )
@@ -246,7 +288,7 @@ async def generate_and_save_image(
         prompt_data = response.json()
         prompt_id = prompt_data["prompt_id"]
 
-        # 2. Polling dell'endpoint /history per attendere il completamento della generazione
+        # 2. Polling dell'history fino al completamento
         filename = None
         while True:
             await asyncio.sleep(1)
@@ -254,21 +296,20 @@ async def generate_and_save_image(
             history_response.raise_for_status()
             history = history_response.json()
 
-            # Se la chiave prompt_id appare nell'history, l'elaborazione è completata
             if prompt_id in history:
                 outputs = history[prompt_id].get("outputs", {})
-                save_node_output = outputs.get(
-                    "7", {}
-                )  # Il nostro SaveImage è il nodo "7"
-                if "images" in save_node_output:
-                    image_info = save_node_output["images"][0]
-                    filename = image_info["filename"]
+                # Il SaveImage è l'ultimo nodo; cerchiamo tra tutti gli output
+                for node_output in outputs.values():
+                    if "images" in node_output:
+                        image_info = node_output["images"][0]
+                        filename = image_info["filename"]
+                        break
                 break
 
         if not filename:
             raise RuntimeError("Nessuna immagine restituita da ComfyUI")
 
-        # 3. Download dell'immagine generata dall'endpoint /view
+        # 3. Download dell'immagine generata
         view_params = {"filename": filename, "subfolder": "", "type": "output"}
         image_response = await client.get(
             f"{COMFY_API_URL}/view", params=view_params, timeout=60
@@ -276,7 +317,7 @@ async def generate_and_save_image(
         image_response.raise_for_status()
         image_bytes = image_response.read()
 
-    # Salva localmente il file finale
+    # Salva localmente
     filename_local = f"{image_id}.png"
     filepath = os.path.join(output_dir, filename_local)
 
