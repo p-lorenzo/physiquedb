@@ -111,17 +111,19 @@ class BfEstimate(BaseModel):
     model_config: ClassVar[ConfigDict] = {"frozen": True}
 
 
-class PendingQuiz(BaseModel):
+class PendingImage(BaseModel):
     """
-    A quiz attempt that hasn't been permanently saved to a user's profile yet.
+    A pending upload (quiz or manual) that hasn't been permanently saved yet.
     Used to prevent data pollution on existing accounts, or to store data for
     unverified accounts until they confirm their email.
     The ID of this model serves as the secure 'claim_token'.
     """
 
     id: UUID = Field(default_factory=uuid4)
-    user_id: UUID = Field(..., description="The user (active or inactive) this belongs to")
-    
+    user_id: UUID = Field(
+        ..., description="The user (active or inactive) this belongs to"
+    )
+
     # Image data
     storage_key: str = Field(..., description="Object key in Cloudflare R2")
     age: int = Field(..., ge=13, le=120)
@@ -129,10 +131,13 @@ class PendingQuiz(BaseModel):
     muscle_tier: MuscleTier
     height: float = Field(..., ge=100.0, le=250.0)
     weight: float = Field(..., ge=30.0, le=300.0)
-    
+
     # Estimate data
-    estimated_bf: float = Field(..., ge=2.0, le=60.0, description="The computed Body Fat %")
-    
+    estimated_bf: float | None = Field(
+        None, ge=2.0, le=60.0, description="The computed or manually entered Body Fat %"
+    )
+    source: EstimateSource = Field(..., description="How the estimate was obtained")
+
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     model_config: ClassVar[ConfigDict] = {"frozen": True}

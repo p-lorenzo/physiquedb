@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.adapters.database import Base, engine
-from app.routers import auth, quiz, gallery
+from app.routers import auth, gallery, quiz, upload
 
 # ── Logging Setup ──────────────────────────────────────
 logging.basicConfig(level=logging.INFO)
@@ -63,6 +63,7 @@ app.add_middleware(
 app.include_router(quiz.router)
 app.include_router(auth.router)
 app.include_router(gallery.router)
+app.include_router(upload.router)
 
 # ── Static Files (Local Dev) ────────────────────────────
 if os.getenv("ENVIRONMENT") == "local":

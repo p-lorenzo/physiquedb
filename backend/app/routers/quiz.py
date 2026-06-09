@@ -21,13 +21,17 @@ from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.database import get_db_session
-from app.adapters.db_models import DBBfEstimate, DBImage, DBUser, DBPendingQuiz
+from app.adapters.db_models import DBBfEstimate, DBImage, DBPendingImage, DBUser
 from app.adapters.email import ConsoleEmailAdapter
-from app.adapters.storage import CloudflareR2Adapter, LocalStorageAdapter, get_storage_adapter
+from app.adapters.storage import (
+    CloudflareR2Adapter,
+    LocalStorageAdapter,
+    get_storage_adapter,
+)
 from app.adapters.vision import CloudflareVisionAdapter, OllamaVisionAdapter
 from app.domain.models import EstimateSource, Gender, MuscleTier
 from app.domain.ports import ImageAnalysisPort, ImageStoragePort
-from app.routers.auth import get_optional_current_user, get_current_user
+from app.routers.auth import get_current_user, get_optional_current_user
 
 router = APIRouter(prefix="/api/quiz", tags=["quiz"])
 
@@ -77,8 +81,10 @@ class CatalogImage(BaseModel):
 class EstimateRequest(BaseModel):
     bf_value: float = Field(..., ge=2.0, le=60.0)
 
+
 class ClaimQuizRequest(BaseModel):
     claim_token: UUID
+
 
 class QuizCompleteRequest(BaseModel):
     """Payload to save everything at the end of the quiz."""
@@ -119,10 +125,7 @@ async def start_onboarding(
     Returns the optimized image as base64.
     """
     if current_user and current_user.email != email:
-        raise HTTPException(
-            status_code=403,
-            detail="ERR_WRONG_EMAIL"
-        )
+        raise HTTPException(status_code=403, detail="ERR_WRONG_EMAIL")
 
     # 0. Optimize image (Resize & Compress)
     try:
@@ -137,9 +140,7 @@ async def start_onboarding(
             img.save(buffer, format="JPEG", quality=80, optimize=True)
             image_data = buffer.getvalue()
     except Exception as e:
-        raise HTTPException(
-            status_code=400, detail=f"ERR_IMAGE_PROCESSING: {str(e)}"
-        )
+        raise HTTPException(status_code=400, detail=f"ERR_IMAGE_PROCESSING: {str(e)}")
 
     # 1. Validate image content with AI
     is_valid, reason = await vision.validate_physique_image(image_data)
@@ -206,7 +207,7 @@ async def complete_quiz(
 ):
     """
     Atomic persistence: creates User, uploads Image, and saves BF estimate.
-    Handles PendingQuiz for unauthenticated users.
+    Handles PendingImage for unauthenticated users.
     """
     # 1. Decode optimized image
     try:
@@ -219,10 +220,7 @@ async def complete_quiz(
     user_to_link = current_user
 
     if is_logged_in and current_user.email != payload.email:
-        raise HTTPException(
-            status_code=403,
-            detail="ERR_WRONG_EMAIL"
-        )
+        raise HTTPException(status_code=403, detail="ERR_WRONG_EMAIL")
 
     # 2. Check or create user if not logged in
     if not is_logged_in:
@@ -269,7 +267,7 @@ async def complete_quiz(
         await db.flush()
         image_id = db_image.id
     else:
-        pending = DBPendingQuiz(
+        pending = DBPendingImage(
             user_id=user_to_link.id,
             storage_key=storage_key,
             age=payload.age,
@@ -278,11 +276,12 @@ async def complete_quiz(
             height=payload.height,
             weight=payload.weight,
             estimated_bf=payload.bf_value,
+            source=EstimateSource.QUIZ,
         )
         db.add(pending)
         await db.flush()
         image_id = None
-        
+
         # 5. Send appropriate email
         if user_to_link.is_active:
             # existing verified user
@@ -290,12 +289,16 @@ async def complete_quiz(
         else:
             # new or unverified user
             if user_to_link.verification_token:
-                await email_service.send_verification_email(payload.email, user_to_link.verification_token)
+                await email_service.send_verification_email(
+                    payload.email, user_to_link.verification_token
+                )
 
     return {
         "user_id": user_to_link.id,
         "image_id": image_id,
-        "message": "MSG_QUIZ_COMPLETED_EMAIL" if not is_logged_in else "MSG_QUIZ_COMPLETED_PROFILE",
+        "message": "MSG_QUIZ_COMPLETED_EMAIL"
+        if not is_logged_in
+        else "MSG_QUIZ_COMPLETED_PROFILE",
     }
 
 
@@ -306,19 +309,19 @@ async def claim_quiz(
     db: Annotated[AsyncSession, Depends(get_db_session)],
 ):
     """
-    Claims a pending quiz and moves it to the user's permanent profile.
+    Claims a pending upload and moves it to the user's permanent profile.
     """
     result = await db.execute(
-        select(DBPendingQuiz).where(DBPendingQuiz.id == payload.claim_token)
+        select(DBPendingImage).where(DBPendingImage.id == payload.claim_token)
     )
     pending = result.scalar_one_or_none()
-    
+
     if not pending:
         raise HTTPException(status_code=404, detail="ERR_QUIZ_NOT_FOUND")
-        
+
     if pending.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="ERR_UNAUTHORIZED")
-        
+
     db_image = DBImage(
         user_id=current_user.id,
         storage_key=pending.storage_key,
@@ -330,20 +333,20 @@ async def claim_quiz(
     )
     db.add(db_image)
     await db.flush()
-    
-    estimate = DBBfEstimate(
-        image_id=db_image.id,
-        user_id=current_user.id,
-        bf_value=pending.estimated_bf,
-        source=EstimateSource.QUIZ,
-    )
-    db.add(estimate)
-    
+
+    if pending.estimated_bf is not None:
+        estimate = DBBfEstimate(
+            image_id=db_image.id,
+            user_id=current_user.id,
+            bf_value=pending.estimated_bf,
+            source=pending.source,
+        )
+        db.add(estimate)
+
     await db.delete(pending)
     await db.flush()
-    
-    return {"message": "MSG_QUIZ_CLAIMED", "image_id": db_image.id}
 
+    return {"message": "MSG_QUIZ_CLAIMED", "image_id": db_image.id}
 
 
 @router.get("/{image_id}", response_model=CatalogImage)

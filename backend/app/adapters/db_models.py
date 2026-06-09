@@ -107,29 +107,34 @@ class DBBfEstimate(Base):
     )
 
 
-class DBPendingQuiz(Base):
+class DBPendingImage(Base):
     """
-    ORM representation of a Quiz that hasn't been permanently attached to a profile.
-    Used for unverified accounts, or existing accounts that haven't claimed the quiz yet.
+    ORM representation of a pending image upload (Quiz or Manual) that hasn't
+    been permanently attached to a profile yet.
+    Used for unverified accounts, or existing accounts that haven't claimed
+    the upload yet.
     """
 
-    __tablename__: str = "pending_quizzes"
+    __tablename__: str = "pending_images"
 
     # The ID itself acts as the secure, unguessable claim token
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     user_id: Mapped[UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
-    
+
     storage_key: Mapped[str] = mapped_column(String(512), nullable=False)
     age: Mapped[int] = mapped_column(nullable=False)
     gender: Mapped[Gender] = mapped_column(String(50), nullable=False)
     muscle_tier: Mapped[MuscleTier] = mapped_column(String(50), nullable=False)
     height: Mapped[float] = mapped_column(nullable=False)
     weight: Mapped[float] = mapped_column(nullable=False)
-    
-    estimated_bf: Mapped[float] = mapped_column(nullable=False)
-    
+
+    estimated_bf: Mapped[float | None] = mapped_column(nullable=True)
+    source: Mapped[EstimateSource] = mapped_column(
+        String(50), nullable=False, default=EstimateSource.QUIZ
+    )
+
     created_at: Mapped[datetime] = mapped_column(
         default=func.now(), server_default=func.now()
     )
@@ -138,8 +143,15 @@ class DBPendingQuiz(Base):
     user: Mapped[DBUser] = relationship("DBUser")
 
     __table_args__: tuple[CheckConstraint, ...] = (
-        CheckConstraint("age >= 13 AND age <= 120", name="chk_pending_quiz_age"),
-        CheckConstraint("height >= 100.0 AND height <= 250.0", name="chk_pending_quiz_height"),
-        CheckConstraint("weight >= 30.0 AND weight <= 300.0", name="chk_pending_quiz_weight"),
-        CheckConstraint("estimated_bf >= 2.0 AND estimated_bf <= 60.0", name="chk_pending_quiz_bf"),
+        CheckConstraint("age >= 13 AND age <= 120", name="chk_pending_image_age"),
+        CheckConstraint(
+            "height >= 100.0 AND height <= 250.0", name="chk_pending_image_height"
+        ),
+        CheckConstraint(
+            "weight >= 30.0 AND weight <= 300.0", name="chk_pending_image_weight"
+        ),
+        CheckConstraint(
+            "estimated_bf IS NULL OR (estimated_bf >= 2.0 AND estimated_bf <= 60.0)",
+            name="chk_pending_image_bf",
+        ),
     )

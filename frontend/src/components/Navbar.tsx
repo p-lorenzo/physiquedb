@@ -22,7 +22,11 @@ export default function Navbar() {
     <header className="border-b border-neutral-900 bg-neutral-900/80 backdrop-blur-md sticky top-0 z-50">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
         <div className="flex items-center gap-4 sm:gap-8">
-          <Link to="/" onClick={closeMenu} className="flex items-center gap-2 hover:opacity-80 transition-opacity">
+          <Link
+            to="/"
+            onClick={closeMenu}
+            className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+          >
             <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-400 flex items-center justify-center font-bold text-neutral-950 shadow-md">
               P
             </span>
@@ -39,6 +43,12 @@ export default function Navbar() {
               {t("ui.nav.quiz")}
             </Link>
             <Link
+              to="/upload"
+              className="text-sm font-medium text-neutral-300 hover:text-blue-400 transition-colors"
+            >
+              {t("ui.nav.upload")}
+            </Link>
+            <Link
               to="/gallery"
               className="text-sm font-medium text-neutral-300 hover:text-emerald-400 transition-colors flex items-center gap-1.5"
             >
@@ -51,9 +61,16 @@ export default function Navbar() {
         <div className="flex items-center gap-2 sm:gap-4">
           {user ? (
             <>
-              <Link to="/dashboard" className="hidden md:flex flex-col text-right hover:opacity-80 transition-opacity group">
-                <span className="text-xs font-semibold text-neutral-400 group-hover:text-emerald-400 transition-colors">{t("ui.nav.dashboard")}</span>
-                <span className="text-sm font-medium text-neutral-200 group-hover:text-white transition-colors">{user.email}</span>
+              <Link
+                to="/dashboard"
+                className="hidden md:flex flex-col text-right hover:opacity-80 transition-opacity group"
+              >
+                <span className="text-xs font-semibold text-neutral-400 group-hover:text-emerald-400 transition-colors">
+                  {t("ui.nav.dashboard")}
+                </span>
+                <span className="text-sm font-medium text-neutral-200 group-hover:text-white transition-colors">
+                  {user.email}
+                </span>
               </Link>
               <button
                 onClick={handleLogout}
@@ -74,11 +91,15 @@ export default function Navbar() {
           )}
           <div className="pl-2 ml-1 sm:pl-4 sm:ml-2 border-l border-neutral-800 flex items-center gap-2">
             <LanguageSelector />
-            <button 
+            <button
               className="md:hidden p-1.5 text-neutral-400 hover:text-white bg-neutral-900 border border-neutral-800 rounded-md transition-colors"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              {mobileMenuOpen ? (
+                <X className="w-5 h-5" />
+              ) : (
+                <Menu className="w-5 h-5" />
+              )}
             </button>
           </div>
         </div>
@@ -96,6 +117,13 @@ export default function Navbar() {
               {t("ui.nav.quiz")}
             </Link>
             <Link
+              to="/upload"
+              onClick={closeMenu}
+              className="text-base font-medium text-neutral-200 hover:text-blue-400 transition-colors"
+            >
+              {t("ui.nav.upload")}
+            </Link>
+            <Link
               to="/gallery"
               onClick={closeMenu}
               className="text-base font-medium text-neutral-200 hover:text-emerald-400 transition-colors flex items-center gap-2"
@@ -103,14 +131,22 @@ export default function Navbar() {
               <Activity className="w-5 h-5" />
               {t("ui.nav.gallery")}
             </Link>
-            
+
             <div className="h-px w-full bg-neutral-800 my-1" />
-            
+
             {user ? (
               <>
-                <Link to="/dashboard" onClick={closeMenu} className="flex flex-col group">
-                  <span className="text-xs font-semibold text-neutral-400 group-hover:text-emerald-400 transition-colors">{t("ui.nav.dashboard")}</span>
-                  <span className="text-sm font-medium text-neutral-200 group-hover:text-white transition-colors">{user.email}</span>
+                <Link
+                  to="/dashboard"
+                  onClick={closeMenu}
+                  className="flex flex-col group"
+                >
+                  <span className="text-xs font-semibold text-neutral-400 group-hover:text-emerald-400 transition-colors">
+                    {t("ui.nav.dashboard")}
+                  </span>
+                  <span className="text-sm font-medium text-neutral-200 group-hover:text-white transition-colors">
+                    {user.email}
+                  </span>
                 </Link>
                 <button
                   onClick={() => {

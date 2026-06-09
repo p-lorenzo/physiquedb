@@ -23,7 +23,9 @@
     "MSG_QUIZ_COMPLETED_EMAIL": "Quiz completato con successo. Controlla la tua mail per i risultati.",
     "MSG_QUIZ_COMPLETED_PROFILE": "Quiz completato e aggiunto al tuo profilo.",
     "MSG_QUIZ_CLAIMED": "Quiz riscattato con successo.",
-    "MSG_ESTIMATE_SAVED": "Stima salvata con successo."
+    "MSG_ESTIMATE_SAVED": "Stima salvata con successo.",
+    "MSG_UPLOAD_COMPLETED_EMAIL": "Upload completato! Controlla la tua email per attivare l'account e accedere al tuo profilo completo.",
+    "MSG_UPLOAD_COMPLETED_PROFILE": "Upload completato e aggiunto al tuo profilo."
   },
   "ui": {
     "language": "Lingua",
@@ -31,6 +33,7 @@
     "it": "Italiano",
     "nav": {
       "quiz": "Fai il Quiz",
+      "upload": "Carica",
       "gallery": "Galleria",
       "dashboard": "La tua Dashboard",
       "logout": "Logout",
@@ -195,6 +198,28 @@
       "subtitle": "Questa è una stima basata sul confronto visivo e sui tuoi dati antropometrici.",
       "saveProgress": "Non perdere i tuoi progressi",
       "saveDesc": "Abbiamo inviato un'email all'indirizzo che hai inserito. Clicca sul link nell'email per impostare la tua password, salvare questo risultato nel tuo profilo e continuare a tracciare il tuo fisico!"
+    },
+    "upload": {
+      "errorNoImage": "Per favore carica una foto.",
+      "errorUnknown": "Si è verificato un errore sconosciuto.",
+      "errorUpload": "Si è verificato un errore durante l'upload.",
+      "title": "Contribuisci con il tuo Fisico",
+      "subtitle": "Carica la tua foto con i dati antropometrici. Opzionalmente, aggiungi la tua misurazione BF%.",
+      "dragDrop": "Trascina qui o clicca per caricare",
+      "fileType": "Scegli una foto frontale del tuo fisico (JPEG/PNG)",
+      "changePhoto": "Clicca per cambiare foto",
+      "email": "Email",
+      "emailPlaceholder": "La tua email",
+      "age": "Età",
+      "gender": "Genere",
+      "muscleLevel": "Livello Muscolare",
+      "height": "Altezza (cm)",
+      "weight": "Peso (kg)",
+      "bfLabel": "La tua Stima BF% (opzionale)",
+      "bfPlaceholder": "es. 15.0",
+      "bfDescription": "Se hai una misurazione da plicometria, DEXA, impedenziometria, ecc., inseriscila qui. Altrimenti lascia vuoto — la community ti aiuterà a stimarla!",
+      "submitting": "Caricamento in corso...",
+      "submit": "Invia Foto"
     },
     "verify": {
       "invalidToken": "Token mancante o non valido. Verifica il link nella tua email.",

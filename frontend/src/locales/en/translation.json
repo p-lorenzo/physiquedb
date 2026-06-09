@@ -23,7 +23,9 @@
     "MSG_QUIZ_COMPLETED_EMAIL": "Quiz successfully completed. Check your email for the results.",
     "MSG_QUIZ_COMPLETED_PROFILE": "Quiz successfully completed and added to your profile.",
     "MSG_QUIZ_CLAIMED": "Quiz successfully claimed.",
-    "MSG_ESTIMATE_SAVED": "Estimate successfully saved."
+    "MSG_ESTIMATE_SAVED": "Estimate successfully saved.",
+    "MSG_UPLOAD_COMPLETED_EMAIL": "Upload completed! Check your email to activate your account and access your full profile.",
+    "MSG_UPLOAD_COMPLETED_PROFILE": "Upload completed and added to your profile."
   },
   "ui": {
     "language": "Language",
@@ -31,6 +33,7 @@
     "it": "Italiano",
     "nav": {
       "quiz": "Take the Quiz",
+      "upload": "Upload",
       "gallery": "Gallery",
       "dashboard": "Your Dashboard",
       "logout": "Logout",
@@ -195,6 +198,28 @@
       "subtitle": "This is an estimate based on visual comparison and your anthropometric data.",
       "saveProgress": "Don't lose your progress",
       "saveDesc": "We sent an email to the address you provided. Click the link in the email to set your password, save this result to your profile, and continue tracking your physique!"
+    },
+    "upload": {
+      "errorNoImage": "Please upload a photo.",
+      "errorUnknown": "An unknown error occurred.",
+      "errorUpload": "An error occurred during the upload.",
+      "title": "Contribute your Physique",
+      "subtitle": "Upload your photo with anthropometric data. Optionally, add your own BF% measurement.",
+      "dragDrop": "Drag here or click to upload",
+      "fileType": "Choose a frontal photo of your physique (JPEG/PNG)",
+      "changePhoto": "Click to change photo",
+      "email": "Email",
+      "emailPlaceholder": "Your email",
+      "age": "Age",
+      "gender": "Gender",
+      "muscleLevel": "Muscle Level",
+      "height": "Height (cm)",
+      "weight": "Weight (kg)",
+      "bfLabel": "Your BF% Estimate (optional)",
+      "bfPlaceholder": "e.g. 15.0",
+      "bfDescription": "If you have a measurement from caliper, DEXA, bioimpedance, etc., enter it here. Otherwise leave it blank — the community will help estimate it!",
+      "submitting": "Uploading...",
+      "submit": "Submit Photo"
     },
     "verify": {
       "invalidToken": "Missing or invalid token. Check the link in your email.",
