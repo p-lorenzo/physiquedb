@@ -189,25 +189,60 @@ def build_prompt(
 
 
 def _load_workflow() -> dict:
-    """Carica il workflow Flux dal file JSON esportato dalla GUI."""
+    """
+    Carica il workflow Flux dal file JSON e lo converte nel formato API
+    accettato da ComfyUI (dict chiave→nodo).
+    """
     import json
 
     with open(WORKFLOW_FILE) as f:
-        return json.load(f)
+        raw = json.load(f)
+
+    # Se il file è in formato GUI export (chiave "nodes"), converti in API
+    if "nodes" in raw:
+        api_workflow = {}
+        for node in raw["nodes"]:
+            node_id = str(node["id"])
+            cleaned = {
+                k: v
+                for k, v in node.items()
+                if k
+                not in (
+                    "id",
+                    "pos",
+                    "size",
+                    "flags",
+                    "order",
+                    "mode",
+                    "color",
+                    "bgcolor",
+                )
+            }
+            # Per CLIPTextEncode: sposta il prompt da widgets_values a inputs.text
+            node_type = cleaned.get("class_type") or cleaned.get("type", "")
+            if node_type == "CLIPTextEncode":
+                if "widgets_values" in cleaned and len(cleaned["widgets_values"]) > 0:
+                    if "inputs" not in cleaned:
+                        cleaned["inputs"] = {}
+                    # Non sovrascrivere se inputs.text esiste già
+                    if "text" not in cleaned["inputs"]:
+                        cleaned["inputs"]["text"] = cleaned["widgets_values"][0]
+            api_workflow[node_id] = cleaned
+        return api_workflow
+
+    # Già in formato API
+    return raw
 
 
 def _patch_workflow_prompts(
     workflow: dict, positive_prompt: str, negative_prompt: str, seed: int
 ) -> dict:
     """
-    Sostituisce i prompt e il seed nel workflow Flux.
+    Sostituisce i prompt e il seed nel workflow Flux (formato API).
 
     Cerca i nodi CLIPTextEncode: quello con titolo 'Positive' riceve il
-    positive_prompt. Se esiste un secondo nodo (es. 'Negative'), riceve il
-    negative_prompt. Flux tipicamente ha un solo nodo CLIPTextEncode (usa
-    FluxGuidance invece del CFG classico).
-
-    Per Flux il seed è in RandomNoise.widgets_values[0].
+    positive_prompt. Flux tipicamente ha un solo nodo (usa FluxGuidance).
+    Il seed viene patchato in RandomNoise.widgets_values[0].
     """
     import copy
 
@@ -216,10 +251,8 @@ def _patch_workflow_prompts(
     # ── Patch CLIPTextEncode ──────────────────────────
     text_encode_nodes = []
     for node_id, node in workflow.items():
-        if (
-            node.get("type") == "CLIPTextEncode"
-            or node.get("class_type") == "CLIPTextEncode"
-        ):
+        node_type = node.get("class_type") or node.get("type", "")
+        if node_type == "CLIPTextEncode":
             node_meta = node.get("_meta", {})
             title = node.get("title", node_meta.get("title", ""))
             text_encode_nodes.append((node_id, node, title))
@@ -228,45 +261,41 @@ def _patch_workflow_prompts(
         raise RuntimeError("Nessun nodo CLIPTextEncode trovato nel workflow Flux")
 
     # Identifica il nodo positive (per titolo o primo in ordine)
-    pos_node = None
-    for node_id, node, title in text_encode_nodes:
+    pos_id, pos_node = None, None
+    for nid, node, title in text_encode_nodes:
         title_lower = title.lower()
         if "positive" in title_lower:
-            pos_node = (node_id, node)
+            pos_id, pos_node = nid, node
             break
     if pos_node is None:
-        pos_node = text_encode_nodes[0][:2]
+        pos_id, pos_node = text_encode_nodes[0][0], text_encode_nodes[0][1]
 
     # Il prompt può essere in inputs.text o widgets_values[0] (export GUI)
-    if "text" in pos_node[1].get("inputs", {}):
-        pos_node[1]["inputs"]["text"] = positive_prompt
-    elif "widgets_values" in pos_node[1] and len(pos_node[1]["widgets_values"]) > 0:
-        pos_node[1]["widgets_values"][0] = positive_prompt
-    print(f"   ✓ Positive prompt → nodo {pos_node[0]}")
+    if "text" in pos_node.get("inputs", {}):
+        pos_node["inputs"]["text"] = positive_prompt
+    elif "widgets_values" in pos_node and len(pos_node["widgets_values"]) > 0:
+        pos_node["widgets_values"][0] = positive_prompt
+    print(f"   ✓ Positive prompt → nodo {pos_id}")
 
     # Se esiste un secondo nodo, usalo come negative
     if len(text_encode_nodes) > 1:
-        neg_node = None
-        for node_id, node, title in text_encode_nodes:
+        neg_id, neg_node = None, None
+        for nid, node, title in text_encode_nodes:
             title_lower = title.lower()
             if "negative" in title_lower:
-                neg_node = (node_id, node)
+                neg_id, neg_node = nid, node
                 break
-        if neg_node is None:
-            # Prendi il primo nodo che non è quello positive
+        if neg_node is None and pos_id is not None:
             for nid, node, title in text_encode_nodes:
-                if nid != pos_node[0]:
-                    neg_node = (nid, node)
+                if nid != pos_id:
+                    neg_id, neg_node = nid, node
                     break
         if neg_node:
-            if "text" in neg_node[1].get("inputs", {}):
-                neg_node[1]["inputs"]["text"] = negative_prompt
-            elif (
-                "widgets_values" in neg_node[1]
-                and len(neg_node[1]["widgets_values"]) > 0
-            ):
-                neg_node[1]["widgets_values"][0] = negative_prompt
-            print(f"   ✓ Negative prompt → nodo {neg_node[0]}")
+            if "text" in neg_node.get("inputs", {}):
+                neg_node["inputs"]["text"] = negative_prompt
+            elif "widgets_values" in neg_node and len(neg_node["widgets_values"]) > 0:
+                neg_node["widgets_values"][0] = negative_prompt
+            print(f"   ✓ Negative prompt → nodo {neg_id}")
 
     # ── Patch Seed (RandomNoise per Flux) ─────────────
     for node_id, node in workflow.items():
