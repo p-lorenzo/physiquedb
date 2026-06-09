@@ -14,15 +14,17 @@ from app.adapters.db_models import Base, DBBfEstimate, DBImage, DBUser
 from app.domain.models import EstimateSource, Gender, MuscleTier
 
 # --- CONFIGURATION ---
-# Ora punta al container ComfyUI locale
 COMFY_API_URL = os.getenv("COMFY_API_URL", "http://imagen.fisholab.it")
 DEFAULT_UPLOADS_DIR = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "uploads")
 )
 UPLOADS_DIR = os.getenv("UPLOADS_DIR", DEFAULT_UPLOADS_DIR)
 
-# File workflow Flux esportato dalla GUI di ComfyUI
-WORKFLOW_FILE = os.path.join(os.path.dirname(__file__), "workflow_flux.json")
+
+def _get_workflow_path(name: str) -> str:
+    """Restituisce il path del file workflow per il modello dato."""
+    return os.path.join(os.path.dirname(__file__), f"workflow_{name}.json")
+
 
 # --- FUNZIONI AI ---
 
@@ -188,16 +190,15 @@ def build_prompt(
     return positive_prompt, negative_prompt
 
 
-def _load_workflow() -> dict:
+def _load_workflow(name: str) -> dict:
     """
-    Carica il workflow Flux dal file JSON.
-    Il file deve essere esportato dalla GUI di ComfyUI con:
-        Workflow → Export (API)
-    Questo produce direttamente il formato accettato da /prompt.
+    Carica il workflow dal file JSON.
+    Il file deve essere esportato da ComfyUI con: Workflow → Export (API)
     """
     import json
 
-    with open(WORKFLOW_FILE) as f:
+    path = _get_workflow_path(name)
+    with open(path) as f:
         return json.load(f)
 
 
@@ -279,16 +280,20 @@ def _patch_workflow_prompts(
 
 
 async def generate_and_save_image(
-    image_id: str, prompt: str, negative_prompt: str, output_dir: str = UPLOADS_DIR
+    image_id: str,
+    prompt: str,
+    negative_prompt: str,
+    workflow_name: str = "flux",
+    output_dir: str = UPLOADS_DIR,
 ) -> str:
     """
-    Genera un'immagine tramite ComfyUI usando il workflow Flux salvato da GUI.
-    Carica workflow_flux.json, sostituisce i prompt e il seed, e invia a ComfyUI.
+    Genera un'immagine tramite ComfyUI usando il workflow specificato.
+    Carica workflow_{name}.json, sostituisce i prompt e il seed, e invia a ComfyUI.
     """
     os.makedirs(output_dir, exist_ok=True)
 
     # Carica e patcha il workflow
-    workflow = _load_workflow()
+    workflow = _load_workflow(workflow_name)
     seed = int(time.time() * 1000) % 1125899906842624
     workflow = _patch_workflow_prompts(workflow, prompt, negative_prompt, seed)
 
@@ -353,6 +358,7 @@ async def seed_fixtures(
     overwrite: bool = False,
     specific_combo: dict = None,
     test_extremes: bool = False,
+    workflow: str = "flux",
 ):
     print(f"⚠️  Connessione al database: {engine.url}")
 
@@ -528,7 +534,7 @@ async def seed_fixtures(
                 try:
                     # Ora usiamo direttamente l'async
                     storage_path = await generate_and_save_image(
-                        str(img_id), pos_prompt, neg_prompt
+                        str(img_id), pos_prompt, neg_prompt, workflow
                     )
                     img_time = time.perf_counter() - start_time_img
                     generation_times.append(img_time)
@@ -598,6 +604,12 @@ if __name__ == "__main__":
         action="store_true",
         help="Genera 5 combinazioni fisse agli antipodi per testing",
     )
+    parser.add_argument(
+        "--workflow",
+        type=str,
+        default="flux",
+        help="Nome del workflow ComfyUI da usare (carica workflow_{name}.json, default: flux)",
+    )
 
     # Argomenti per combo specifica
     parser.add_argument("--age", type=int, help="Età per combo specifica")
@@ -648,5 +660,6 @@ if __name__ == "__main__":
             overwrite=args.overwrite_existing,
             specific_combo=specific,
             test_extremes=args.test_extremes,
+            workflow=args.workflow,
         )
     )
