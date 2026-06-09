@@ -42,7 +42,7 @@ seed-test:
 
 test-extremes:
 	@echo "🔥 Generazione 5 casi estremi agli antipodi..."
-	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures.py --test-extremes"
+	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures.py --test-extremes --overwrite-existing"
 
 seed-staging-db:
 	@echo "🌱 Esecuzione dello script di seeding sul database di STAGING..."
