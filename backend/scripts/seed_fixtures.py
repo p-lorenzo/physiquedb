@@ -200,60 +200,83 @@ def _patch_workflow_prompts(
     workflow: dict, positive_prompt: str, negative_prompt: str, seed: int
 ) -> dict:
     """
-    Sostituisce i prompt nel workflow Flux.
-    Cerca tutti i nodi CLIPTextEncode: il primo (con titolo 'Positive' o senza titolo)
-    riceve il positive_prompt, il secondo il negative_prompt.
-    Aggiorna anche il seed nel nodo KSampler/RandomNoise se presente.
+    Sostituisce i prompt e il seed nel workflow Flux.
+
+    Cerca i nodi CLIPTextEncode: quello con titolo 'Positive' riceve il
+    positive_prompt. Se esiste un secondo nodo (es. 'Negative'), riceve il
+    negative_prompt. Flux tipicamente ha un solo nodo CLIPTextEncode (usa
+    FluxGuidance invece del CFG classico).
+
+    Per Flux il seed è in RandomNoise.widgets_values[0].
     """
     import copy
 
     workflow = copy.deepcopy(workflow)
 
-    # Trova e classifica i nodi CLIPTextEncode
+    # ── Patch CLIPTextEncode ──────────────────────────
     text_encode_nodes = []
     for node_id, node in workflow.items():
-        if node.get("class_type") == "CLIPTextEncode":
+        if (
+            node.get("type") == "CLIPTextEncode"
+            or node.get("class_type") == "CLIPTextEncode"
+        ):
             node_meta = node.get("_meta", {})
-            title = node_meta.get("title", "")
+            title = node.get("title", node_meta.get("title", ""))
             text_encode_nodes.append((node_id, node, title))
 
-    if len(text_encode_nodes) < 1:
+    if not text_encode_nodes:
         raise RuntimeError("Nessun nodo CLIPTextEncode trovato nel workflow Flux")
 
-    # Ordina: il Positive Prompt viene prima (o per titolo o per ordine di apparizione)
-    pos_node = neg_node = None
+    # Identifica il nodo positive (per titolo o primo in ordine)
+    pos_node = None
     for node_id, node, title in text_encode_nodes:
         title_lower = title.lower()
         if "positive" in title_lower:
             pos_node = (node_id, node)
-        elif "negative" in title_lower:
-            neg_node = (node_id, node)
-
+            break
     if pos_node is None:
-        # Il primo nodo CLIPTextEncode è il positive prompt
         pos_node = text_encode_nodes[0][:2]
-        # Il secondo (se esiste) è il negative
-        if len(text_encode_nodes) > 1:
-            neg_node = text_encode_nodes[1][:2]
-    elif neg_node is None and len(text_encode_nodes) > 1:
-        # Prendi il primo nodo che non è positive come negative
-        for nid, node, title in text_encode_nodes:
-            if nid != pos_node[0]:
-                neg_node = (nid, node)
-                break
 
-    # Sostituisci i prompt
-    if pos_node:
+    # Il prompt può essere in inputs.text o widgets_values[0] (export GUI)
+    if "text" in pos_node[1].get("inputs", {}):
         pos_node[1]["inputs"]["text"] = positive_prompt
-        print(f"   ✓ Positive prompt → nodo {pos_node[0]}")
-    if neg_node:
-        neg_node[1]["inputs"]["text"] = negative_prompt
-        print(f"   ✓ Negative prompt → nodo {neg_node[0]}")
+    elif "widgets_values" in pos_node[1] and len(pos_node[1]["widgets_values"]) > 0:
+        pos_node[1]["widgets_values"][0] = positive_prompt
+    print(f"   ✓ Positive prompt → nodo {pos_node[0]}")
 
-    # Aggiorna il seed (cerca KSampler, KSamplerAdvanced o RandomNoise)
+    # Se esiste un secondo nodo, usalo come negative
+    if len(text_encode_nodes) > 1:
+        neg_node = None
+        for node_id, node, title in text_encode_nodes:
+            title_lower = title.lower()
+            if "negative" in title_lower:
+                neg_node = (node_id, node)
+                break
+        if neg_node is None:
+            # Prendi il primo nodo che non è quello positive
+            for nid, node, title in text_encode_nodes:
+                if nid != pos_node[0]:
+                    neg_node = (nid, node)
+                    break
+        if neg_node:
+            if "text" in neg_node[1].get("inputs", {}):
+                neg_node[1]["inputs"]["text"] = negative_prompt
+            elif (
+                "widgets_values" in neg_node[1]
+                and len(neg_node[1]["widgets_values"]) > 0
+            ):
+                neg_node[1]["widgets_values"][0] = negative_prompt
+            print(f"   ✓ Negative prompt → nodo {neg_node[0]}")
+
+    # ── Patch Seed (RandomNoise per Flux) ─────────────
     for node_id, node in workflow.items():
-        class_type = node.get("class_type", "")
-        if "Sampler" in class_type or class_type == "RandomNoise":
+        class_type = node.get("class_type", node.get("type", ""))
+        if class_type == "RandomNoise":
+            if "widgets_values" in node and len(node["widgets_values"]) > 0:
+                node["widgets_values"][0] = seed
+                print(f"   ✓ Seed={seed} → nodo {node_id} (RandomNoise)")
+                break
+        elif "Sampler" in class_type:
             if "seed" in node.get("inputs", {}):
                 node["inputs"]["seed"] = seed
                 print(f"   ✓ Seed={seed} → nodo {node_id} ({class_type})")
