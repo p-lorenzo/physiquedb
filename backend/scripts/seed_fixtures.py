@@ -18,12 +18,114 @@ COMFY_API_URL = os.getenv("COMFY_API_URL", "http://imagen.fisholab.it")
 DEFAULT_UPLOADS_DIR = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "uploads")
 )
-UPLOADS_DIR = os.getenv("UPLOADS_DIR", DEFAULT_UPLOADS_DIR)
-
-
-def _get_workflow_path(name: str) -> str:
-    """Restituisce il path del file workflow per il modello dato."""
-    return os.path.join(os.path.dirname(__file__), f"workflow_{name}.json")
+{
+  "3": {
+    "inputs": {
+      "seed": 1116775320851719,
+      "steps": 50,
+      "cfg": 8,
+      "sampler_name": "euler",
+      "scheduler": "normal",
+      "denoise": 1,
+      "model": [
+        "13",
+        0
+      ],
+      "positive": [
+        "6",
+        0
+      ],
+      "negative": [
+        "7",
+        0
+      ],
+      "latent_image": [
+        "5",
+        0
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler"
+    }
+  },
+  "5": {
+    "inputs": {
+      "width": 1024,
+      "height": 1024,
+      "batch_size": 1
+    },
+    "class_type": "EmptyLatentImage",
+    "_meta": {
+      "title": "Empty Latent Image"
+    }
+  },
+  "6": {
+    "inputs": {
+      "text": "RAW photo, mirror selfie of a shirtless man, faceless, 15% body fat, well defined abs, boxer briefs, dim bathroom lighting, highly detailed, 8k resolution, realistic skin",
+      "clip": [
+        "13",
+        1
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "CLIP Text Encode (Prompt)"
+    }
+  },
+  "7": {
+    "inputs": {
+      "text": "text, watermark",
+      "clip": [
+        "13",
+        1
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "CLIP Text Encode (Prompt)"
+    }
+  },
+  "8": {
+    "inputs": {
+      "samples": [
+        "3",
+        0
+      ],
+      "vae": [
+        "13",
+        2
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE Decode"
+    }
+  },
+  "9": {
+    "inputs": {
+      "filename_prefix": "ComfyUI",
+      "images": [
+        "8",
+        0
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Image"
+    }
+  },
+  "13": {
+    "inputs": {
+      "ckpt_name": "epiCRealism_NaturalSinRC1VAE.safetensors"
+    },
+    "class_type": "CheckpointLoaderSimple",
+    "_meta": {
+      "title": "Load Checkpoint"
+    }
+  }
+}# Workflow esportato da ComfyUI con: Workflow → Export (API)
+WORKFLOW_FILE = os.path.join(os.path.dirname(__file__), "workflow_epicrealism.json")
 
 
 # --- FUNZIONI AI ---
@@ -108,12 +210,15 @@ def build_prompt(
         rng.choice(MALE_HAIR) if gender == Gender.MALE else rng.choice(FEMALE_HAIR)
     )
 
-    # Prompt ottimizzato per Flux (linguaggio naturale, non keyword-heavy)
+    # Prompt ottimizzato per epiCRealism Natural Sin (SDXL, stile a parole chiave)
     base = (
-        f"A full body photograph of a {age} years old {ethnicity} {gender_str}, "
-        f"{height}cm tall, weighing {weight}kg, with {hair_style}, "
-        f"with approximately {bf}% body fat. {background}. "
-        f"The photo has {style}."
+        f"(raw photo, extreme realistic:1.2), dslr, high quality, film grain, "
+        f"Fujifilm XT4, full body shot, standing, head to toe, wide angle lens. "
+        f"(A {age} years old {ethnicity} {gender_str}:1.1), "
+        f"({height}cm tall, {weight}kg:0.9), "
+        f"(with {hair_style}:1.0), "
+        f"(with {bf}% body fat:1.2), (with {bf}% BF:1.2), "
+        f"{background}. {style}."
     )
 
     attire = (
@@ -122,11 +227,14 @@ def build_prompt(
         else "wearing sports bra and fitness shorts, exposing midsection"
     )
 
-    # Negative prompt per Flux (concetti da evitare)
+    # Negative prompt per SDXL
     negative_prompt = (
         "face close up, headshot, portrait, cropped head, cropped feet, "
-        "shirt, tshirt, clothing on torso, extra limbs, deformed hands, extra fingers, "
-        "blurry, low quality, watermark, text, signature, drawing, "
+        "(shirt, tshirt, clothing on torso:1.3), "
+        "(extra limbs), (deformed hands), (extra fingers), "
+        "(fused fingers), (doubled limbs), (cross-eyed), (deformed iris), "
+        "blurry, low quality, mutated, missing limbs, "
+        "watermark, text, signature, drawing, "
         "illustration, 3d render, cartoon, anime, doll"
     )
 
@@ -188,112 +296,81 @@ def build_prompt(
         f"{base} {attire}, {bf_desc}, {tier_desc}. Natural lighting, sharp focus."
     )
     return positive_prompt, negative_prompt
-
-
-def _load_workflow(name: str) -> dict:
-    """
-    Carica il workflow dal file JSON.
-    Il file deve essere esportato da ComfyUI con: Workflow → Export (API)
-    """
+def _load_workflow() -> dict:
+    """Carica il workflow dal file JSON (formato API export)."""
     import json
 
-    path = _get_workflow_path(name)
-    with open(path) as f:
+    with open(WORKFLOW_FILE) as f:
         return json.load(f)
 
 
-def _patch_workflow_prompts(
+2def _patch_workflow_prompts(
     workflow: dict, positive_prompt: str, negative_prompt: str, seed: int
 ) -> dict:
     """
-    Sostituisce i prompt e il seed nel workflow Flux (formato API export).
-
-    Cerca i nodi CLIPTextEncode: il prompt è sempre in inputs.text.
-    Il titolo del nodo (se presente) viene usato per distinguere
-    positivo da negativo; altrimenti si assume primo=positivo.
-    Flux tipicamente ha un solo nodo CLIPTextEncode (usa FluxGuidance).
-
-    Il seed per Flux è in RandomNoise.inputs.noise_seed.
+    Sostituisce prompt e seed nel workflow (formato API export).
+    Cerca nodi CLIPTextEncode: il primo è positive, il secondo negative.
+    Se i nodi hanno _meta.title con 'positive'/'negative' li usa come hint.
+    Il seed viene patchato in KSampler.inputs.seed.
     """
     import copy
 
     workflow = copy.deepcopy(workflow)
 
-    # ── Patch CLIPTextEncode ──────────────────────────
-    text_encode_nodes = []
+    # ── Trova nodi CLIPTextEncode ─────────────────────
+    text_nodes = []
     for node_id, node in workflow.items():
         if not isinstance(node, dict):
             continue
         if node.get("class_type") == "CLIPTextEncode":
-            meta = node.get("_meta", {})
-            title = meta.get("title", "")
-            text_encode_nodes.append((node_id, node, title))
+            title = node.get("_meta", {}).get("title", "")
+            text_nodes.append((node_id, node, title))
 
-    if not text_encode_nodes:
-        raise RuntimeError("Nessun nodo CLIPTextEncode trovato nel workflow Flux")
+    if not text_nodes:
+        raise RuntimeError("Nessun nodo CLIPTextEncode nel workflow")
 
-    # Identifica il nodo positive (per titolo _meta o primo in ordine)
+    # Assegna positive/negative per titolo o per ordine
     pos_id, pos_node = None, None
-    for nid, node, title in text_encode_nodes:
-        if "positive" in title.lower():
+    neg_id, neg_node = None, None
+    for nid, node, title in text_nodes:
+        t = title.lower()
+        if "positive" in t and pos_node is None:
             pos_id, pos_node = nid, node
-            break
+        elif "negative" in t and neg_node is None:
+            neg_id, neg_node = nid, node
     if pos_node is None:
-        pos_id, pos_node = text_encode_nodes[0][0], text_encode_nodes[0][1]
+        pos_id, pos_node = text_nodes[0][0], text_nodes[0][1]
+        if len(text_nodes) > 1:
+            neg_id, neg_node = text_nodes[1][0], text_nodes[1][1]
 
     pos_node["inputs"]["text"] = positive_prompt
     print(f"   ✓ Positive prompt → nodo {pos_id}")
+    if neg_node:
+        neg_node["inputs"]["text"] = negative_prompt
+        print(f"   ✓ Negative prompt → nodo {neg_id}")
 
-    # Se esiste un secondo nodo, usalo come negative
-    if len(text_encode_nodes) > 1:
-        neg_id, neg_node = None, None
-        for nid, node, title in text_encode_nodes:
-            if "negative" in title.lower():
-                neg_id, neg_node = nid, node
-                break
-        if neg_node is None and pos_id is not None:
-            for nid, node, title in text_encode_nodes:
-                if nid != pos_id:
-                    neg_id, neg_node = nid, node
-                    break
-        if neg_node:
-            neg_node["inputs"]["text"] = negative_prompt
-            print(f"   ✓ Negative prompt → nodo {neg_id}")
-
-    # ── Patch Seed (RandomNoise per Flux) ─────────────
+    # ── Patch Seed ────────────────────────────────────
     for node_id, node in workflow.items():
         if not isinstance(node, dict):
             continue
-        class_type = node.get("class_type", "")
-        if class_type == "RandomNoise":
-            if "noise_seed" in node.get("inputs", {}):
-                node["inputs"]["noise_seed"] = seed
-                print(f"   ✓ Seed={seed} → nodo {node_id} (RandomNoise)")
-                break
-        elif "Sampler" in class_type:
-            if "seed" in node.get("inputs", {}):
-                node["inputs"]["seed"] = seed
-                print(f"   ✓ Seed={seed} → nodo {node_id} ({class_type})")
-                break
+        if "seed" in node.get("inputs", {}):
+            node["inputs"]["seed"] = seed
+            print(f"   ✓ Seed={seed} → nodo {node_id}")
+            break
 
     return workflow
 
 
 async def generate_and_save_image(
-    image_id: str,
-    prompt: str,
-    negative_prompt: str,
-    workflow_name: str = "flux",
-    output_dir: str = UPLOADS_DIR,
+    image_id: str, prompt: str, negative_prompt: str, output_dir: str = UPLOADS_DIR
 ) -> str:
     """
-    Genera un'immagine tramite ComfyUI usando il workflow specificato.
-    Carica workflow_{name}.json, sostituisce i prompt e il seed, e invia a ComfyUI.
+    Genera un'immagine tramite ComfyUI.
+    Carica workflow_epicrealism.json, sostituisce prompt e seed, invia a ComfyUI.
     """
     os.makedirs(output_dir, exist_ok=True)
 
-    # Carica e patcha il workflow
-    workflow = _load_workflow(workflow_name)
+    workflow = _load_workflow()
     seed = int(time.time() * 1000) % 1125899906842624
     workflow = _patch_workflow_prompts(workflow, prompt, negative_prompt, seed)
 
@@ -358,7 +435,6 @@ async def seed_fixtures(
     overwrite: bool = False,
     specific_combo: dict = None,
     test_extremes: bool = False,
-    workflow: str = "flux",
 ):
     print(f"⚠️  Connessione al database: {engine.url}")
 
@@ -534,7 +610,7 @@ async def seed_fixtures(
                 try:
                     # Ora usiamo direttamente l'async
                     storage_path = await generate_and_save_image(
-                        str(img_id), pos_prompt, neg_prompt, workflow
+                        str(img_id), pos_prompt, neg_prompt
                     )
                     img_time = time.perf_counter() - start_time_img
                     generation_times.append(img_time)
@@ -604,12 +680,6 @@ if __name__ == "__main__":
         action="store_true",
         help="Genera 5 combinazioni fisse agli antipodi per testing",
     )
-    parser.add_argument(
-        "--workflow",
-        type=str,
-        default="flux",
-        help="Nome del workflow ComfyUI da usare (carica workflow_{name}.json, default: flux)",
-    )
 
     # Argomenti per combo specifica
     parser.add_argument("--age", type=int, help="Età per combo specifica")
@@ -660,6 +730,5 @@ if __name__ == "__main__":
             overwrite=args.overwrite_existing,
             specific_combo=specific,
             test_extremes=args.test_extremes,
-            workflow=args.workflow,
         )
     )
