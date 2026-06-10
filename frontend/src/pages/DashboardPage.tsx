@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import api from "@/lib/api";
 import { useTranslation } from "react-i18next";
+import { AIBadge } from "@/components/AIBadge";
 
 interface HistoryItem {
   estimate_id: string;
@@ -30,6 +31,7 @@ interface HistoryItem {
   height: number;
   weight: number;
   muscle_tier: string;
+  is_ai_generated: boolean;
 }
 
 export default function DashboardPage() {
@@ -225,6 +227,12 @@ export default function DashboardPage() {
                       />
                       <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-r from-neutral-950/80 via-transparent to-transparent"></div>
                       
+                      {item.is_ai_generated && (
+                        <div className="absolute top-4 right-4 z-20">
+                          <AIBadge />
+                        </div>
+                      )}
+
                       <div className="absolute top-4 left-4 bg-neutral-950/80 backdrop-blur-md border border-neutral-800 px-3 py-1.5 rounded-xl flex items-center gap-1.5 md:hidden">
                         <span className="text-xs text-neutral-400">BF:</span>
                         <span className="text-sm font-bold text-emerald-400">{item.bf_value.toFixed(1)}%</span>
@@ -346,8 +354,13 @@ export default function DashboardPage() {
                         </td>
                         <td className="p-4">
                           <Link to={`/gallery/${v.image_id}`}>
-                            <div className="w-12 h-12 rounded-lg bg-neutral-950 overflow-hidden border border-neutral-800 hover:border-emerald-500 transition-colors">
+                            <div className="relative w-12 h-12 rounded-lg bg-neutral-950 overflow-hidden border border-neutral-800 hover:border-emerald-500 transition-colors">
                               <img src={v.image_url} alt="thumbnail" className="w-full h-full object-cover" />
+                              {v.is_ai_generated && (
+                                <div className="absolute top-0.5 right-0.5 bg-neutral-950/80 backdrop-blur rounded p-0.5 border border-fuchsia-500/30" title={t("ui.common.aiGenerated")}>
+                                  <Sparkles className="w-2.5 h-2.5 text-fuchsia-400" />
+                                </div>
+                              )}
                             </div>
                           </Link>
                         </td>

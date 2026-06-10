@@ -74,8 +74,8 @@ export default function OnboardingPage() {
       // Pass the optimized image and form data to the quiz
       navigate("/quiz/session", {
         state: {
-          pendingQuizId: res.data.pending_quiz_id,
-          email: formData.email,
+          onboardingData: formData,
+          optimizedImage: res.data.optimized_image,
         },
       });
     } catch (err: unknown) {

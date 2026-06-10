@@ -82,6 +82,7 @@ class UserHistoryResponse(BaseModel):
     height: float
     weight: float
     muscle_tier: str
+    is_ai_generated: bool
 
 
 # ── Dependencies ────────────────────────────────────────
@@ -326,6 +327,7 @@ async def get_my_history(
                 "height": img.height,
                 "weight": img.weight,
                 "muscle_tier": img.muscle_tier,
+                "is_ai_generated": img.is_ai_generated,
             }
         )
     return history
@@ -394,6 +396,7 @@ async def get_my_votes(
                 "height": img.height,
                 "weight": img.weight,
                 "muscle_tier": img.muscle_tier,
+                "is_ai_generated": img.is_ai_generated,
             }
         )
     return history

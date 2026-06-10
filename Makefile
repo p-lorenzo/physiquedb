@@ -1,4 +1,4 @@
-.PHONY: up-local up-staging recreate-db recreate-staging-db test seed-db seed-test seed-staging-db test-extremes sync-staging clean-orphans clean-orphans-staging
+.PHONY: up-local up-staging recreate-db recreate-staging-db test seed-db seed-test seed-staging-db test-extremes sync-staging clean-orphans clean-orphans-staging seed-flux test-extremes-flux
 
 up-local:
 	@echo "Avvio ambiente LOCALE (DB Docker, Backend & Frontend su Host)..."
@@ -40,9 +40,17 @@ seed-test:
 	@echo "🌱 Esecuzione seeding di test (LIMIT=$(LIMIT))..."
 	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures.py --limit $(or $(LIMIT),5)"
 
+seed-flux:
+	@echo "🌱 Esecuzione seeding di test con Flux (LIMIT=$(LIMIT))..."
+	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures_flux.py --limit $(or $(LIMIT),5)"
+
 test-extremes:
 	@echo "🔥 Generazione 5 casi estremi agli antipodi..."
 	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures.py --test-extremes --overwrite-existing"
+
+test-extremes-flux:
+	@echo "🔥 Generazione 5 casi estremi agli antipodi con Flux..."
+	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures_flux.py --test-extremes --overwrite-existing"
 
 seed-staging-db:
 	@echo "🌱 Esecuzione dello script di seeding sul database di STAGING..."

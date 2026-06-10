@@ -17,6 +17,7 @@ import {
 import api from "@/lib/api";
 import axios from "axios";
 import { useTranslation } from "react-i18next";
+import { AIBadge } from "@/components/AIBadge";
 
 interface Estimate {
   id: string;
@@ -38,6 +39,7 @@ interface ImageDetail {
   has_voted: boolean;
   average_bf: number | null;
   uploaded_at: string;
+  is_ai_generated: boolean;
   estimates: Estimate[] | null;
 }
 
@@ -163,6 +165,11 @@ export default function ImageDetailPage() {
                 alt="Fisico" 
                 className="w-full h-auto object-cover" 
               />
+              {data.is_ai_generated && (
+                <div className="absolute top-4 right-4 z-20">
+                  <AIBadge />
+                </div>
+              )}
             </div>
             
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
