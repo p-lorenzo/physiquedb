@@ -62,6 +62,7 @@ class DBImage(Base):
     muscle_tier: Mapped[MuscleTier] = mapped_column(String(50), nullable=False)
     height: Mapped[float] = mapped_column(nullable=False)
     weight: Mapped[float] = mapped_column(nullable=False)
+    is_ai_generated: Mapped[bool] = mapped_column(default=False, server_default="false")
 
     uploaded_at: Mapped[datetime] = mapped_column(
         default=func.now(), server_default=func.now()

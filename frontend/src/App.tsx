@@ -10,6 +10,7 @@ import GalleryPage from "./pages/GalleryPage";
 import ImageDetailPage from "./pages/ImageDetailPage";
 import UploadPage from "./pages/UploadPage";
 import LandingPage from "./pages/LandingPage";
+import AdminDashboardPage from "./pages/AdminDashboardPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Navbar from "./components/Navbar";
 import { useAuthStore } from "./lib/authStore";
@@ -47,6 +48,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <DashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute>
+                <AdminDashboardPage />
               </ProtectedRoute>
             }
           />

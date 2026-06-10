@@ -39,11 +39,15 @@ class CloudflareVisionAdapter(ImageAnalysisPort):
         headers = {"Authorization": f"Bearer {CF_API_TOKEN}"}
 
         prompt = (
-            "You are a strict content moderator for a fitness app. "
-            "Analyze this image carefully. Is it a REAL PHOTO of a human being with a BARE TORSO (no shirt)? "
-            "If it is a drawing, a CAD model, an object, or a person wearing a shirt, you MUST answer NO. "
-            "Only answer YES if it is a real photograph of a shirtless person. "
-            "Format: 'YES: <reason>' or 'NO: <reason>'."
+            "You are a strict content moderator for a fitness app. Analyze the image and answer YES or NO based on these rules:\n"
+            "1. The image MUST depict a human being (photorealistic AI-generated humans are fully ACCEPTABLE).\n"
+            "2. The human MUST have an EXPOSED STOMACH/MIDSECTION.\n"
+            "   - For a man: He must be completely shirtless.\n"
+            "   - For a woman: She must be wearing a sports bra, bikini top, or crop top that leaves the stomach/midsection completely exposed.\n"
+            "3. If the stomach is covered by a t-shirt, dress, or sweater, answer NO.\n"
+            "4. If the image is not a human, answer NO.\n\n"
+            "If the stomach/midsection is clearly exposed, you MUST answer YES. Do NOT answer NO if the stomach is exposed.\n"
+            "Format your answer EXACTLY as: 'YES: <reason>' or 'NO: <reason>'."
         )
 
         try:
@@ -88,11 +92,15 @@ class OllamaVisionAdapter(ImageAnalysisPort):
     @override
     async def validate_physique_image(self, file_data: bytes) -> tuple[bool, str]:
         prompt = (
-            "You are a strict content moderator for a fitness app. "
-            "Analyze this image carefully. Is it a REAL PHOTO of a human being with a BARE TORSO (no shirt)? "
-            "If it is a drawing, a CAD model, an object, or a person wearing a shirt, you MUST answer NO. "
-            "Only answer YES if it is a real photograph of a shirtless person. "
-            "Format: 'YES: <reason>' or 'NO: <reason>'."
+            "You are a strict content moderator for a fitness app. Analyze the image and answer YES or NO based on these rules:\n"
+            "1. The image MUST depict a human being (photorealistic AI-generated humans are fully ACCEPTABLE).\n"
+            "2. The human MUST have an EXPOSED STOMACH/MIDSECTION.\n"
+            "   - For a man: He must be completely shirtless.\n"
+            "   - For a woman: She must be wearing a sports bra, bikini top, or crop top that leaves the stomach/midsection completely exposed.\n"
+            "3. If the stomach is covered by a t-shirt, dress, or sweater, answer NO.\n"
+            "4. If the image is not a human, answer NO.\n\n"
+            "If the stomach/midsection is clearly exposed, you MUST answer YES. Do NOT answer NO if the stomach is exposed.\n"
+            "Format your answer EXACTLY as: 'YES: <reason>' or 'NO: <reason>'."
         )
 
         try:

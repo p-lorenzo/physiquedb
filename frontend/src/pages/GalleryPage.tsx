@@ -16,6 +16,7 @@ import {
 import api from "@/lib/api";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { useTranslation } from "react-i18next";
+import { AIBadge } from "@/components/AIBadge";
 
 interface GalleryImage {
   image_id: string;
@@ -29,6 +30,7 @@ interface GalleryImage {
   has_voted: boolean;
   average_bf: number | null;
   uploaded_at: string;
+  is_ai_generated: boolean;
 }
 
 interface GalleryResponse {
@@ -252,21 +254,24 @@ export default function GalleryPage() {
                     <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/20 to-transparent opacity-80 group-hover:opacity-60 transition-opacity"></div>
                     
                     {/* Badges Top */}
-                    <div className="absolute top-4 inset-x-4 flex items-center justify-between">
-                      <div className="absolute top-4 left-4 bg-neutral-950/80 backdrop-blur-md border border-neutral-800 px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-lg">
+                    <div className="absolute top-4 inset-x-4 flex items-start justify-between">
+                      <div className="bg-neutral-950/80 backdrop-blur-md border border-neutral-800 px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-lg">
                         <Heart className={`w-3.5 h-3.5 ${item.has_voted ? 'fill-emerald-500 text-emerald-500' : 'text-neutral-400'}`} />
                         <span className="text-xs font-bold text-neutral-200">{item.vote_count} {t("ui.gallery.votes")}</span>
                       </div>
                       
-                      {item.average_bf !== null ? (
-                        <div className="absolute top-4 right-4 px-3 py-1.5 bg-emerald-500/90 backdrop-blur border border-emerald-400 rounded-xl text-xs font-bold text-neutral-950 shadow-lg">
-                          BF {item.average_bf.toFixed(1)}%
-                        </div>
-                      ) : (
-                        <div className="absolute top-4 right-4 px-3 py-1.5 bg-cyan-500/90 backdrop-blur border border-cyan-400 rounded-xl text-xs font-bold text-neutral-950 shadow-lg">
-                          {t("ui.gallery.voteToSee")}
-                        </div>
-                      )}
+                      <div className="flex flex-col items-end gap-2">
+                        {item.average_bf !== null ? (
+                          <div className="px-3 py-1.5 bg-emerald-500/90 backdrop-blur border border-emerald-400 rounded-xl text-xs font-bold text-neutral-950 shadow-lg">
+                            BF {item.average_bf.toFixed(1)}%
+                          </div>
+                        ) : (
+                          <div className="px-3 py-1.5 bg-cyan-500/90 backdrop-blur border border-cyan-400 rounded-xl text-xs font-bold text-neutral-950 shadow-lg">
+                            {t("ui.gallery.voteToSee")}
+                          </div>
+                        )}
+                        {item.is_ai_generated && <AIBadge />}
+                      </div>
                     </div>
 
                     {/* Stats Bottom */}

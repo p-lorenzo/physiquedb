@@ -40,6 +40,8 @@
       "login": "Login"
     },
     "common": {
+      "aiGenerated": "Generato con AI",
+      "aiTooltip": "Questa immagine è stata generata tramite Intelligenza Artificiale per popolare il database iniziale. Verrà rimossa quando il dataset sarà sufficientemente popolato da foto reali.",
       "select": "Seleziona...",
       "male": "Uomo",
       "female": "Donna",
@@ -235,6 +237,15 @@
       "password": "Password",
       "confirmPassword": "Conferma Password",
       "activateAccount": "Attiva Account"
+    },
+    "admin": {
+      "title": "Dashboard Admin Immagini AI",
+      "subtitle": "Visualizza e rigenera tutte le immagini placeholder generate dall'AI.",
+      "regenerate": "Rigenera",
+      "regenerating": "Rigenerazione in corso...",
+      "loadError": "Impossibile caricare le immagini AI.",
+      "noImages": "Nessuna immagine AI trovata.",
+      "regenerateSuccess": "Immagine eliminata e rigenerazione avviata in background. Potrebbe volerci qualche minuto."
     }
   }
 }

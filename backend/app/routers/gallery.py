@@ -40,6 +40,7 @@ class GalleryImage(BaseModel):
     has_voted: bool
     average_bf: float | None = None  # None if user hasn't voted
     uploaded_at: str
+    is_ai_generated: bool
 
 class GalleryResponse(BaseModel):
     items: list[GalleryImage]
@@ -59,6 +60,7 @@ class ImageDetailResponse(BaseModel):
     has_voted: bool
     average_bf: float | None = None
     uploaded_at: str
+    is_ai_generated: bool
     estimates: list[EstimateResponse] | None = None # Only populated if has_voted is true or it's user's own image
 
 class VoteRequest(BaseModel):
@@ -177,6 +179,7 @@ async def get_gallery(
                 has_voted=has_voted,
                 average_bf=average_bf if show_bf else None,
                 uploaded_at=db_img.uploaded_at.isoformat(),
+                is_ai_generated=db_img.is_ai_generated,
             )
         )
 
@@ -228,6 +231,7 @@ async def get_gallery_image_detail(
         has_voted=has_voted,
         average_bf=average_bf if show_data else None,
         uploaded_at=db_img.uploaded_at.isoformat(),
+        is_ai_generated=db_img.is_ai_generated,
         estimates=[
             EstimateResponse(
                 id=est.id,

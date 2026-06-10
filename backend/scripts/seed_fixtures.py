@@ -39,99 +39,56 @@ def build_prompt(
     gender_str = "man" if gender == Gender.MALE else "woman"
 
     BACKGROUNDS = [
-        "mirror selfie in a gym locker room",
-        "mirror selfie in a modern home bedroom",
-        "mirror selfie in a brightly lit bathroom",
         "standing in a home gym area",
-        "mirror selfie in a minimalist living room",
-        "standing in front of a neutral gray wall",
-        "physique check photo in a fitness studio",
-        "mirror selfie in a hotel room",
-        "physique check in front of a full-length mirror",
+        "standing against a plain white wall",
+        "standing in a clinical examination room",
+        "physique check photo in a fitness studio"
     ]
 
-    STYLES = [
-        "spontaneous amateur snapshot, physique update, like an online fitness community forum post on Reddit, r/progresspics, realistic lighting, non-professional photography",
-        "scientific body composition study photograph, clinical biometric reference image, front-facing documentary photography, neutral diagnostic lighting, unedited research paper figure",
-    ]
+    style = "scientific body composition study photograph, clinical biometric reference image, front-facing documentary photography, neutral diagnostic lighting, unedited research paper figure"
 
     import random
-
     rng = random.Random(image_id)
-
     background = rng.choice(BACKGROUNDS)
-    style = rng.choice(STYLES)
 
-    ETHNICITIES = [
-        "Caucasian",
-        "African American",
-        "Hispanic",
-        "Asian",
-        "South Asian",
-        "Middle Eastern",
-        "Mixed Race",
-        "Mediterranean",
-        "Scandinavian",
-        "Indigenous",
-    ]
-
-    MALE_HAIR = [
-        "short buzz cut, clean shaven",
-        "messy curly hair, short beard",
-        "bald head, thick lumberjack beard",
-        "slicked back hair, stubble",
-        "medium length wavy hair, clean shaven",
-        "fade haircut, neatly trimmed goatee",
-        "long hair tied in a man bun, stubble",
-        "crew cut, mustache",
-        "dreadlocks, short beard",
-        "short spiky hair, clean shaven",
-    ]
-
-    FEMALE_HAIR = [
-        "long straight blonde hair",
-        "short bob cut brunette hair",
-        "curly red hair",
-        "messy bun tied up hair",
-        "ponytail",
-        "braided hair",
-        "pixie cut",
-        "shoulder length wavy black hair",
-        "long dyed pastel pink hair",
-        "afro hair",
-    ]
+    ETHNICITIES = ["Caucasian", "African American", "Hispanic", "Asian", "Middle Eastern", "Mixed Race", "Mediterranean", "Scandinavian", "Indigenous"]
+    
+    MALE_HAIR = ["short buzz cut, clean shaven", "messy curly hair, short beard", "bald head, thick lumberjack beard", "slicked back hair, stubble", "dreadlocks, short beard", "crew cut, mustache"]
+    FEMALE_HAIR = ["long straight blonde hair", "short bob cut brunette hair", "curly red hair", "messy bun tied up hair", "ponytail", "shoulder length wavy black hair"]
 
     ethnicity = rng.choice(ETHNICITIES)
-    hair_style = (
-        rng.choice(MALE_HAIR) if gender == Gender.MALE else rng.choice(FEMALE_HAIR)
-    )
+    hair_style = rng.choice(MALE_HAIR) if gender == Gender.MALE else rng.choice(FEMALE_HAIR)
 
-    # Prompt ottimizzato per epiCRealism Natural Sin (SDXL, stile a parole chiave)
+    # Pose: "arms resting naturally" aiuta a nascondere le mani o a renderle meno complesse da generare
     base = (
-        f"(raw photo, extreme realistic:1.2), dslr, high quality, film grain, "
-        f"Fujifilm XT4, full body shot, standing, head to toe, wide angle lens. "
+        f"high quality, film grain, smartphone back camera, knee-up shot, thigh-up framing, standing front-facing, arms resting naturally, "
         f"(A {age} years old {ethnicity} {gender_str}:1.1), "
         f"({height}cm tall, {weight}kg:0.9), "
         f"(with {hair_style}:1.0), "
-        f"(with {bf}% body fat:1.2), (with {bf}% BF:1.2), "
+        f"(with {bf}% body fat:1.2), "
         f"{background}. {style}."
     )
 
+    # Vestiti: per le donne forziamo in modo aggressivo il top per evitare che tag come "large hanging belly" inneschino la nudità
     attire = (
         "shirtless, topless, wearing gym shorts"
         if gender == Gender.MALE
-        else "wearing sports bra and fitness shorts, exposing midsection"
+        else "(wearing tight sports bra and fitness shorts, fully clothed:1.4), exposing midsection"
     )
 
-    # Negative prompt per SDXL
     negative_prompt = (
-        "face close up, headshot, portrait, cropped head, cropped feet, "
-        "(shirt, tshirt, clothing on torso:1.3), "
-        "(extra limbs), (deformed hands), (extra fingers), "
-        "(fused fingers), (doubled limbs), (cross-eyed), (deformed iris), "
+        "embedding:badhandv4, face close up, headshot, portrait, cropped head, cropped feet, "
+    )
+    if gender == Gender.MALE:
+        negative_prompt += "(shirt, tshirt, clothing on torso:1.3), "
+    else:
+        # Niente nudità: vietiamo esplicitamente capezzoli e seno scoperto con peso altissimo
+        negative_prompt += "(t-shirt, long sleeves, covering belly:1.3), (naked, nude, topless, exposed breasts, nsfw, nipples, areola:1.5), "
+
+    negative_prompt += (
+        "(extra limbs, deformed hands, extra fingers, fused fingers, doubled limbs, cross-eyed:1.2), "
         "blurry, low quality, mutated, missing limbs, "
-        "watermark, text, signature, drawing, "
-        "illustration, 3d render, cartoon, anime, doll"
+        "watermark, text, signature, drawing, illustration, 3d render, cartoon"
     )
 
     if gender == Gender.MALE:
@@ -142,55 +99,52 @@ def build_prompt(
         elif bf < 12.0:
             bf_desc = "very lean, clear six pack abs, sharp muscle separation, athletic, aesthetic physique"
         elif bf < 14.0:
-            bf_desc = (
-                "lean, visible abs, good muscle definition, athletic build, beach body"
-            )
+            bf_desc = "lean, visible abs, good muscle definition, athletic build, beach body"
         elif bf < 20.0:
-            bf_desc = (
-                "fit, toned, flat stomach, healthy body fat, slight muscle definition"
-            )
+            bf_desc = "fit, toned, flat stomach, healthy body fat, slight muscle definition"
         elif bf < 25.0:
             bf_desc = "average build, soft midsection, slight love handles"
         elif bf < 35.0:
             bf_desc = "chubby, overweight, soft belly, high body fat, thick waist, no abs, smooth skin"
-            negative_prompt += ", abs, six pack, defined muscles, shredded, muscular, visible veins, athletic, ripped, bodybuilder, bad anatomy"
+            negative_prompt += ", abs, six pack, defined muscles, shredded, muscular, visible veins, athletic, ripped, bodybuilder"
         else:
-            bf_desc = "obese, very high body fat, large round belly, man boobs, thick torso, flabby"
-            negative_prompt += ", abs, six pack, defined muscles, shredded, muscular, visible veins, athletic, ripped, bodybuilder, bad anatomy"
+            bf_desc = "morbidly obese, extremely high body fat, large round hanging belly, man boobs, thick torso, completely flabby, rolls of fat"
+            # Fix per il doppio ombelico e il busto duplicato (tipico su inquadrature verticali per soggetti obesi)
+            negative_prompt += ", abs, six pack, defined muscles, shredded, muscular, visible veins, athletic, ripped, bodybuilder, (two belly buttons, double navel, duplicate torso, duplicate chest:1.4)"
     else:
         if bf < 16.0:
-            bf_desc = "extremely shredded fitness model, visible abs, very lean"
+            bf_desc = "extremely shredded fitness model, 0% body fat, deepest cuts, maximum vascularity, visible six pack abs, very lean, dry skin"
         elif bf < 22.0:
-            bf_desc = "lean, toned midsection, athletic fitness shape"
+            bf_desc = "lean, toned midsection, athletic fitness shape, visible abs"
         elif bf < 28.0:
             bf_desc = "healthy fit build, flat stomach, soft curves"
         elif bf < 33.0:
             bf_desc = "soft physique, curvy, slightly chubby"
         elif bf < 40.0:
             bf_desc = "overweight, high body fat, thick midsection, soft belly"
-            negative_prompt += ", abs, six pack, defined muscles, shredded, muscular, ripped, fitness model, bad anatomy"
+            negative_prompt += ", abs, six pack, defined muscles, shredded, muscular, ripped, fitness model"
         else:
-            bf_desc = "obese, very high body fat, large belly, thick torso"
-            negative_prompt += ", abs, six pack, defined muscles, shredded, muscular, ripped, fitness model, bad anatomy"
+            bf_desc = "morbidly obese, extremely high body fat, large hanging belly, very thick torso, rolls of fat"
+            negative_prompt += ", abs, six pack, defined muscles, shredded, muscular, ripped, fitness model, (two belly buttons, double navel, duplicate torso, duplicate chest:1.4)"
 
     tier_desc = ""
-    # Evitiamo di enfatizzare i muscoli se la BF è troppo alta, altrimenti confonde SDXL
     if bf < 25.0:
         if tier == MuscleTier.BEGINNER:
-            tier_desc = "average muscle mass, natural frame"
+            tier_desc = "skinny, very thin arms, narrow shoulders, no muscle mass, emaciated frame" if bf < 10 else "average muscle mass, natural frame"
         elif tier == MuscleTier.INTERMEDIATE:
             tier_desc = "noticeable muscle mass, wide shoulders, weightlifter build"
         elif tier in [MuscleTier.ADVANCED, MuscleTier.ELITE]:
-            tier_desc = (
-                "massive bodybuilder physique, huge muscles, heavy muscle density"
-            )
+            tier_desc = "massive IFBB pro bodybuilder physique, huge muscles, extremely heavy muscle density"
     else:
         if tier in [MuscleTier.ADVANCED, MuscleTier.ELITE]:
-            tier_desc = "underlying muscle mass covered by a thick layer of fat, powerlifter build, bulky"
+            tier_desc = "underlying muscle mass covered by a thick layer of fat, powerlifter build, bulky strongman"
 
-    positive_prompt = (
-        f"{base} {attire}, {bf_desc}, {tier_desc}. Natural lighting, sharp focus."
-    )
+    # Preveniamo il blocco vuoto (:1.2) se tier_desc è vuoto
+    if tier_desc:
+        positive_prompt = f"{base} {attire}, ({bf_desc}:1.3), ({tier_desc}:1.2). Natural lighting, sharp focus."
+    else:
+        positive_prompt = f"{base} {attire}, ({bf_desc}:1.3). Natural lighting, sharp focus."
+    
     return positive_prompt, negative_prompt
 
 
@@ -501,10 +455,10 @@ async def seed_fixtures(
                     str(img_id),
                 )
                 print(
-                    f"🎨 [{count + 1 + skipped}/{len(batch) + skipped}] Rendering AI per: {combo['gender'].name}, {combo['bf']}% BF...",
-                    end="",
-                    flush=True,
+                    f"🎨 [{count + 1 + skipped}/{len(batch) + skipped}] Rendering AI per: {combo['gender'].name}, {combo['bf']}% BF..."
                 )
+                print(f"   📝 Positive: {pos_prompt}")
+                print(f"   📝 Negative: {neg_prompt}")
                 try:
                     # Ora usiamo direttamente l'async
                     storage_path = await generate_and_save_image(
