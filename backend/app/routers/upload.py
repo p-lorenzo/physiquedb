@@ -17,7 +17,7 @@ from typing import Annotated
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from PIL import Image
+from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -98,6 +98,7 @@ async def upload_onboarding(
     try:
         raw_data = await image.read()
         with Image.open(BytesIO(raw_data)) as img:
+            img = ImageOps.exif_transpose(img)
             if img.mode in ("RGBA", "P"):
                 img = img.convert("RGB")
             max_size = 1280
@@ -110,13 +111,15 @@ async def upload_onboarding(
         raise HTTPException(status_code=400, detail=f"ERR_IMAGE_PROCESSING: {str(e)}")
 
     # 1. Validate image content with AI
-    is_valid, reason = await vision.validate_physique_image(image_data)
+    enable_validation = os.getenv("ENABLE_IMAGE_VALIDATION", "true").lower() == "true"
+    if enable_validation:
+        is_valid, reason = await vision.validate_physique_image(image_data)
 
-    if not is_valid:
-        raise HTTPException(
-            status_code=400,
-            detail=f"ERR_INVALID_IMAGE: {reason}",
-        )
+        if not is_valid:
+            raise HTTPException(
+                status_code=400,
+                detail=f"ERR_INVALID_IMAGE: {reason}",
+            )
 
     # 2. Return optimized image and confirmation
     image_b64 = base64.b64encode(image_data).decode("utf-8")
