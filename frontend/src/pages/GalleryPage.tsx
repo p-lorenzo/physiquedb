@@ -37,7 +37,7 @@ interface GalleryResponse {
   items: GalleryImage[];
   total: number;
   page: number;
-  total_pages: number;
+  pages: number;
 }
 
 export default function GalleryPage() {
@@ -133,7 +133,7 @@ export default function GalleryPage() {
 
           <button
             onClick={() => setShowFilters(!showFilters)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-white font-medium transition-colors md:hidden"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-white font-medium transition-colors"
           >
             <Filter className="w-4 h-4" />
             {showFilters ? t("ui.gallery.hideFilters") : t("ui.gallery.showFilters")}
@@ -301,7 +301,7 @@ export default function GalleryPage() {
             </div>
 
             {/* Pagination */}
-            {data && data.total_pages > 1 && (
+            {data && data.pages > 1 && (
               <div className="mt-12 flex items-center justify-center gap-4">
                 <button
                   disabled={page === 1}
@@ -311,10 +311,10 @@ export default function GalleryPage() {
                   <ChevronLeft className="w-5 h-5" />
                 </button>
                 <span className="text-sm font-medium text-neutral-400 bg-neutral-900/50 border border-neutral-800 px-4 py-2 rounded-xl">
-                  {t("ui.gallery.page")} <span className="text-white">{page}</span> {t("ui.gallery.of")} <span className="text-white">{data.total_pages}</span>
+                  {t("ui.gallery.page")} <span className="text-white">{page}</span> {t("ui.gallery.of")} <span className="text-white">{data.pages}</span>
                 </span>
                 <button
-                  disabled={page === data.total_pages}
+                  disabled={page === data.pages}
                   onClick={() => setPage(page + 1)}
                   className="p-2 rounded-xl bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-neutral-400 hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
