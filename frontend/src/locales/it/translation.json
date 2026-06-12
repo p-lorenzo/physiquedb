@@ -49,7 +49,10 @@
       "beginner": "Principiante",
       "intermediate": "Intermedio",
       "advanced": "Avanzato",
-      "elite": "Elite"
+      "elite": "Elite",
+      "years": "anni",
+      "error": "Errore",
+      "back": "Indietro"
     },
     "gallery": {
       "title": "Community Gallery",
