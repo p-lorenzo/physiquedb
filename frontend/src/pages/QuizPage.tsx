@@ -34,9 +34,12 @@ export default function QuizPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  // Binary Search State
-  const [left, setLeft] = useState(0);
-  const [right, setRight] = useState(0);
+  // Continuous Binary Search State
+  const maxSteps = Number(import.meta.env.VITE_QUIZ_TOTAL_STEPS) || 10;
+  const [step, setStep] = useState(1);
+  const [bfMin, setBfMin] = useState(0);
+  const [bfMax, setBfMax] = useState(0);
+  const [seenImageIds, setSeenImageIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (!state) {
@@ -56,8 +59,9 @@ export default function QuizPage() {
           setError(t("ui.quiz.noImages"));
         } else {
           setCatalog(data);
-          setLeft(0);
-          setRight(data.length - 1);
+          setBfMin(data[0].bf_value);
+          setBfMax(data[data.length - 1].bf_value);
+          setStep(1);
         }
       } catch (err) {
         console.error(err);
@@ -69,23 +73,24 @@ export default function QuizPage() {
     fetchData();
   }, [state, navigate, t]);
 
-  const mid = useMemo(() => Math.floor((left + right) / 2), [left, right]);
+  const midBf = useMemo(() => (bfMin + bfMax) / 2, [bfMin, bfMax]);
 
-  const finishQuiz = async (finalLeft: number, finalRight: number) => {
+  const currentImage = useMemo(() => {
+    if (catalog.length === 0) return null;
+    
+    const unseenImages = catalog.filter((img) => !seenImageIds.has(img.image_id));
+    const pool = unseenImages.length > 0 ? unseenImages : catalog;
+    
+    return pool.reduce((prev, curr) => {
+      return Math.abs(curr.bf_value - midBf) < Math.abs(prev.bf_value - midBf) ? curr : prev;
+    });
+  }, [catalog, midBf, seenImageIds]);
+
+  const finishQuiz = async (finalBf: number) => {
     if (!state) return;
     setSubmitting(true);
     try {
-      // Calculate final estimate
-      let estimatedBf = 15.0; // fallback
-      if (finalRight < 0) {
-        estimatedBf = catalog[0].bf_value;
-      } else if (finalLeft >= catalog.length) {
-        estimatedBf = catalog[catalog.length - 1].bf_value;
-      } else {
-        estimatedBf =
-          (catalog[finalRight].bf_value + catalog[finalLeft].bf_value) / 2;
-      }
-
+      const estimatedBf = finalBf;
       // Submit everything atomically
       const res = await api.post(`/api/quiz/complete`, {
         ...state.onboardingData,
@@ -101,24 +106,33 @@ export default function QuizPage() {
     }
   };
 
-  const handleChoice = (choice: "UP" | "DOWN") => {
-    let newLeft = left;
-    let newRight = right;
+  const handleChoice = (choice: "UP" | "DOWN" | "UNSURE") => {
+    if (currentImage) {
+      setSeenImageIds((prev) => new Set(prev).add(currentImage.image_id));
+    }
+
+    let newBfMin = bfMin;
+    let newBfMax = bfMax;
 
     if (choice === "UP") {
       // My BF is higher -> throw away bottom half
-      newLeft = mid + 1;
-    } else {
+      newBfMin = midBf;
+    } else if (choice === "DOWN") {
       // My BF is lower -> throw away top half
-      newRight = mid - 1;
+      newBfMax = midBf;
+    } else if (choice === "UNSURE") {
+      // Unsure -> narrow range around mid by half
+      const quarter = (bfMax - bfMin) / 4;
+      newBfMin = bfMin + quarter;
+      newBfMax = bfMax - quarter;
     }
 
-    if (newLeft > newRight) {
-      // Search is over
-      finishQuiz(newLeft, newRight);
+    if (step >= maxSteps) {
+      finishQuiz((newBfMin + newBfMax) / 2);
     } else {
-      setLeft(newLeft);
-      setRight(newRight);
+      setBfMin(newBfMin);
+      setBfMax(newBfMax);
+      setStep(step + 1);
     }
   };
 
@@ -151,7 +165,9 @@ export default function QuizPage() {
     );
   }
 
-  const currentImage = catalog[mid];
+  if (!currentImage) {
+    return null;
+  }
 
   return (
     <div className="flex-1 flex flex-col p-6 max-w-5xl mx-auto w-full">
@@ -204,6 +220,12 @@ export default function QuizPage() {
         >
           <ArrowDown className="w-6 h-6 text-cyan-400" />
           <span className="font-semibold text-lg text-white">{t("ui.quiz.lessFat")}</span>
+        </button>
+        <button
+          onClick={() => handleChoice("UNSURE")}
+          className="w-full sm:w-auto px-8 py-4 bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 hover:border-emerald-500 rounded-xl flex items-center justify-center gap-3 transition-all hover:scale-105"
+        >
+          <span className="font-semibold text-lg text-white">{t("ui.quiz.unsure")}</span>
         </button>
         <button
           onClick={() => handleChoice("UP")}

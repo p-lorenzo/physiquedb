@@ -169,7 +169,8 @@
       "originalImage": "Original Image",
       "dbPhoto": "Database Photo",
       "lessFat": "Less Fat",
-      "moreFat": "More Fat"
+      "moreFat": "More Fat",
+      "unsure": "Not sure"
     },
     "landing": {
       "heroTag": "Crowd-sourcing & Statistical Data for your Fitness",
