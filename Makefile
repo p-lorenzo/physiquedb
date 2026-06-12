@@ -1,4 +1,4 @@
-.PHONY: up-local up-staging recreate-db recreate-staging-db test seed-db seed-test seed-staging-db test-extremes sync-staging clean-orphans clean-orphans-staging seed-flux test-extremes-flux
+.PHONY: up-local up-staging recreate-db recreate-staging-db test seed-db seed-test seed-staging-db test-extremes sync-staging clean-orphans clean-orphans-staging seed-flux seed-flux2 seed-ernie seed-pony test-extremes-flux test-extremes-flux2 test-extremes-ernie test-extremes-pony
 
 up-local:
 	@echo "Avvio ambiente LOCALE (DB Docker, Backend & Frontend su Host)..."
@@ -41,16 +41,48 @@ seed-test:
 	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures.py --limit $(or $(LIMIT),5)"
 
 seed-flux:
-	@echo "🌱 Esecuzione seeding di test con Flux (LIMIT=$(LIMIT))..."
+	@echo "🌱 Esecuzione seeding di test con Flux 1 (LIMIT=$(LIMIT))..."
 	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures_flux.py --limit $(or $(LIMIT),5)"
+
+seed-flux2:
+	@echo "🌱 Esecuzione seeding di test con Flux 2 Klein (LIMIT=$(LIMIT))..."
+	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures_flux2.py --limit $(or $(LIMIT),5)"
+
+seed-ernie:
+	@echo "🌱 Esecuzione seeding di test con ERNIE Image Turbo (LIMIT=$(LIMIT))..."
+	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures_ernie.py --limit $(or $(LIMIT),5)"
+
+seed-pony:
+	@echo "🌱 Esecuzione seeding di test con Pony SDXL (LIMIT=$(LIMIT))..."
+	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures_pony.py --limit $(or $(LIMIT),5)"
+
+seed-zimage:
+	@echo "🌱 Esecuzione seeding di test con Z-Image Turbo FP8 (LIMIT=$(LIMIT))..."
+	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures_zimage.py --limit $(or $(LIMIT),5)"
 
 test-extremes:
 	@echo "🔥 Generazione 5 casi estremi agli antipodi..."
 	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures.py --test-extremes --overwrite-existing"
 
 test-extremes-flux:
-	@echo "🔥 Generazione 5 casi estremi agli antipodi con Flux..."
+	@echo "🔥 Generazione 5 casi estremi agli antipodi con Flux 1..."
 	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures_flux.py --test-extremes --overwrite-existing"
+
+test-extremes-flux2:
+	@echo "🔥 Generazione 5 casi estremi agli antipodi con Flux 2 Klein..."
+	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures_flux2.py --test-extremes --overwrite-existing"
+
+test-extremes-ernie:
+	@echo "🔥 Generazione 5 casi estremi agli antipodi con ERNIE Image Turbo..."
+	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures_ernie.py --test-extremes --overwrite-existing"
+
+test-extremes-pony:
+	@echo "🔥 Generazione 5 casi estremi agli antipodi con Pony SDXL..."
+	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures_pony.py --test-extremes --overwrite-existing"
+
+test-extremes-zimage:
+	@echo "🔥 Generazione 5 casi estremi agli antipodi con Z-Image Turbo FP8..."
+	bash -c "cd backend && source .venv/bin/activate && set -a && source .env.local && set +a && python scripts/seed_fixtures_zimage.py --test-extremes --overwrite-existing"
 
 seed-staging-db:
 	@echo "🌱 Esecuzione dello script di seeding sul database di STAGING..."

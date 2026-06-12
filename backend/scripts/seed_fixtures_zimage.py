@@ -20,8 +20,8 @@ DEFAULT_UPLOADS_DIR = os.path.abspath(
 )
 UPLOADS_DIR = os.getenv("UPLOADS_DIR", DEFAULT_UPLOADS_DIR)
 
-# Workflow esportato da ComfyUI con: Workflow → Export (API)
-WORKFLOW_FILE = os.path.join(os.path.dirname(__file__), "workflow_epicrealism.json")
+# Workflow esportato da ComfyUI con: Workflow → Export (API) per FLUX.1-dev fp8
+WORKFLOW_FILE = os.path.join(os.path.dirname(__file__), "workflow_zimage.json")
 
 
 # --- FUNZIONI AI ---
@@ -39,113 +39,105 @@ def build_prompt(
     gender_str = "man" if gender == Gender.MALE else "woman"
 
     BACKGROUNDS = [
-        "standing in a home gym area",
-        "standing against a plain white wall",
-        "standing in a clinical examination room",
-        "physique check photo in a fitness studio"
+        "a messy bedroom with clothes scattered on the floor and an unmade bed",
+        "a standard gym locker room with rows of metal lockers and bright fluorescent lighting",
+        "a generic home bathroom with a mirror over the sink and a shower curtain in the background",
+        "a dimly lit living room with a couch and a television visible behind the subject",
+        "a clean, well-lit modern home gym featuring a squat rack and a rack of dumbbells",
+        "a plain white or off-white blank wall with no distinct features or decorations",
+        "a cluttered college dorm room with a desk, a laptop, and posters on the walls",
+        "a slightly dirty bathroom mirror reflecting tiled walls and a typical shower enclosure",
+        "a garage gym setup with a concrete floor, a barbell, and various weight plates scattered around",
     ]
 
-    style = "scientific body composition study photograph, clinical biometric reference image, front-facing documentary photography, neutral diagnostic lighting, unedited research paper figure"
+    style = "low quality amateur smartphone photo, posted on reddit, 2 megapixel old camera sensor, grainy, noisy, bad indoor lighting, unposed, headless torso shot, head completely cropped out of the frame, candid unedited mirror selfie, imperfect lighting"
 
     import random
+
     rng = random.Random(image_id)
     background = rng.choice(BACKGROUNDS)
 
-    ETHNICITIES = ["Caucasian", "African American", "Hispanic", "Asian", "Middle Eastern", "Mixed Race", "Mediterranean", "Scandinavian", "Indigenous"]
-    
-    MALE_HAIR = ["short buzz cut, clean shaven", "messy curly hair, short beard", "bald head, thick lumberjack beard", "slicked back hair, stubble", "dreadlocks, short beard", "crew cut, mustache"]
-    FEMALE_HAIR = ["long straight blonde hair", "short bob cut brunette hair", "curly red hair", "messy bun tied up hair", "ponytail", "shoulder length wavy black hair"]
+    ETHNICITIES = [
+        "Caucasian",
+        "African American",
+        "Hispanic",
+        "Asian",
+        "Middle Eastern",
+        "Mixed Race",
+        "Mediterranean",
+        "Scandinavian",
+        "Indigenous",
+    ]
 
     ethnicity = rng.choice(ETHNICITIES)
-    hair_style = rng.choice(MALE_HAIR) if gender == Gender.MALE else rng.choice(FEMALE_HAIR)
 
-    # Pose: "arms resting naturally" aiuta a nascondere le mani o a renderle meno complesse da generare
+    # Flux preferisce descrizioni in linguaggio naturale senza pesi come (word:1.2)
     base = (
-        f"high quality, film grain, smartphone back camera, knee-up shot, thigh-up framing, standing front-facing, arms resting naturally, "
-        f"(A {age} years old {ethnicity} {gender_str}:1.1), "
-        f"({height}cm tall, {weight}kg:0.9), "
-        f"(with {hair_style}:1.0), "
-        f"(with {bf}% body fat:1.2), "
-        f"{background}. {style}."
+        f"low-quality amateur smartphone photograph of a {age}-year-old {ethnicity} {gender_str}. "
+        f"The subject is {height}cm tall and weighs {weight}kg, with {bf}% body fat. "
+        f"They are {background}. "
+        f"The image is framed as a headless torso shot, cropped at the neck, the head is completely cut off from the picture."
     )
 
-    # Vestiti: per le donne forziamo in modo aggressivo il top per evitare che tag come "large hanging belly" inneschino la nudità
-    attire = (
-        "shirtless, topless, wearing gym shorts"
-        if gender == Gender.MALE
-        else "(wearing tight sports bra and fitness shorts, fully clothed:1.4), exposing midsection"
-    )
-
-    negative_prompt = (
-        "embedding:badhandv4, face close up, headshot, portrait, cropped head, cropped feet, "
-    )
     if gender == Gender.MALE:
-        negative_prompt += "(shirt, tshirt, clothing on torso:1.3), "
+        attire = "The subject is shirtless and wearing gym shorts."
     else:
-        # Niente nudità: vietiamo esplicitamente capezzoli e seno scoperto con peso altissimo
-        negative_prompt += "(t-shirt, long sleeves, covering belly:1.3), (naked, nude, topless, exposed breasts, nsfw, nipples, areola:1.5), "
-
-    negative_prompt += (
-        "(extra limbs, deformed hands, extra fingers, fused fingers, doubled limbs, cross-eyed:1.2), "
-        "blurry, low quality, mutated, missing limbs, "
-        "watermark, text, signature, drawing, illustration, 3d render, cartoon"
-    )
+        attire = "The subject is wearing a tight sports bra and fitness shorts, fully exposing the midsection."
 
     if gender == Gender.MALE:
         if bf < 6.0:
-            bf_desc = "freakishly peeled, 0% body fat, extremely dry grainy skin, anatomy chart muscle striations, deepest cuts, maximum vascularity, glute striations, bodybuilding stage ready"
+            bf_desc = "The physique is extremely lean with very low body fat, showing clear natural muscle definition and visible abs. The skin is completely clean, smooth, and natural-looking without any dark marks, spots, or harsh black lines. Stage-ready athletic build."
         elif bf < 9.0:
-            bf_desc = "extremely shredded, deep cut six pack abs, paper thin skin, clear muscle striations, highly vascular, aesthetic fitness model"
+            bf_desc = "The physique is very shredded with visible six-pack abs, highly athletic. The skin is perfectly clean, clear, and smooth, with no dark patches, unnatural lines, or discoloration."
         elif bf < 12.0:
-            bf_desc = "very lean, clear six pack abs, sharp muscle separation, athletic, aesthetic physique"
+            bf_desc = "The physique is very lean, with clear six-pack abs, sharp muscle separation, and an athletic, aesthetic build."
         elif bf < 14.0:
-            bf_desc = "lean, visible abs, good muscle definition, athletic build, beach body"
+            bf_desc = "The physique is lean with visible abs, good muscle definition, and an athletic beach body."
         elif bf < 20.0:
-            bf_desc = "fit, toned, flat stomach, healthy body fat, slight muscle definition"
+            bf_desc = "The physique is fit and toned with a flat stomach, a healthy body fat level, and slight muscle definition."
         elif bf < 25.0:
-            bf_desc = "average build, soft midsection, slight love handles"
+            bf_desc = "The physique is an average build with a soft midsection and slight love handles."
         elif bf < 35.0:
-            bf_desc = "chubby, overweight, soft belly, high body fat, thick waist, no abs, smooth skin"
-            negative_prompt += ", abs, six pack, defined muscles, shredded, muscular, visible veins, athletic, ripped, bodybuilder"
+            bf_desc = "The physique is chubby and overweight, featuring a soft belly, high body fat, thick waist, smooth skin, and no visible abs."
         else:
-            bf_desc = "morbidly obese, extremely high body fat, large round hanging belly, man boobs, thick torso, completely flabby, rolls of fat"
-            # Fix per il doppio ombelico e il busto duplicato (tipico su inquadrature verticali per soggetti obesi)
-            negative_prompt += ", abs, six pack, defined muscles, shredded, muscular, visible veins, athletic, ripped, bodybuilder, (two belly buttons, double navel, duplicate torso, duplicate chest:1.4)"
+            bf_desc = "The physique is severely obese with extremely high body fat, featuring a large round belly, heavy chest, a thick torso, and noticeable rolls of fat."
     else:
         if bf < 16.0:
-            bf_desc = "extremely shredded fitness model, 0% body fat, deepest cuts, maximum vascularity, visible six pack abs, very lean, dry skin"
+            bf_desc = "The physique is extremely lean and fit with very low body fat, visible six-pack abs, and highly defined muscles. The skin is completely clean, smooth, and glowing, with natural texture and no dark marks, spots, or unnatural dark lines."
         elif bf < 22.0:
-            bf_desc = "lean, toned midsection, athletic fitness shape, visible abs"
+            bf_desc = "The physique is lean with a toned midsection, an athletic fitness shape, and visible abs."
         elif bf < 28.0:
-            bf_desc = "healthy fit build, flat stomach, soft curves"
+            bf_desc = "The physique has a healthy fit build with a flat stomach and soft curves."
         elif bf < 33.0:
-            bf_desc = "soft physique, curvy, slightly chubby"
+            bf_desc = "The physique is soft, curvy, and slightly chubby."
         elif bf < 40.0:
-            bf_desc = "overweight, high body fat, thick midsection, soft belly"
-            negative_prompt += ", abs, six pack, defined muscles, shredded, muscular, ripped, fitness model"
+            bf_desc = "The physique is overweight with high body fat, a thick midsection, and a soft belly."
         else:
-            bf_desc = "morbidly obese, extremely high body fat, large hanging belly, very thick torso, rolls of fat"
-            negative_prompt += ", abs, six pack, defined muscles, shredded, muscular, ripped, fitness model, (two belly buttons, double navel, duplicate torso, duplicate chest:1.4)"
+            bf_desc = "The physique is severely obese with extremely high body fat, a large round belly, a very thick torso, and noticeable rolls of fat."
 
     tier_desc = ""
     if bf < 25.0:
         if tier == MuscleTier.BEGINNER:
-            tier_desc = "skinny, very thin arms, narrow shoulders, no muscle mass, emaciated frame" if bf < 10 else "average muscle mass, natural frame"
+            tier_desc = (
+                "They have a skinny frame with very thin arms, narrow shoulders, and almost no muscle mass."
+                if bf < 10
+                else "They have an average, natural amount of muscle mass."
+            )
         elif tier == MuscleTier.INTERMEDIATE:
-            tier_desc = "noticeable muscle mass, wide shoulders, weightlifter build"
+            tier_desc = "They have noticeable muscle mass, wide shoulders, and a weightlifter build."
         elif tier in [MuscleTier.ADVANCED, MuscleTier.ELITE]:
-            tier_desc = "massive IFBB pro bodybuilder physique, huge muscles, extremely heavy muscle density"
+            tier_desc = "They possess a massive IFBB pro bodybuilder physique with huge muscles and extremely heavy muscle density."
     else:
         if tier in [MuscleTier.ADVANCED, MuscleTier.ELITE]:
-            tier_desc = "underlying muscle mass covered by a thick layer of fat, powerlifter build, bulky strongman"
+            tier_desc = "They have a bulky strongman or powerlifter build, where massive underlying muscle mass is covered by a thick layer of fat."
 
-    # Preveniamo il blocco vuoto (:1.2) se tier_desc è vuoto
-    if tier_desc:
-        positive_prompt = f"{base} {attire}, ({bf_desc}:1.3), ({tier_desc}:1.2). Natural lighting, sharp focus."
-    else:
-        positive_prompt = f"{base} {attire}, ({bf_desc}:1.3). Natural lighting, sharp focus."
-    
-    return positive_prompt, negative_prompt
+    prompt = f"{base} {attire} {bf_desc} {tier_desc} The visual style is {style}."
+    prompt = prompt.strip().replace("  ", " ")
+
+    # Flux generalemente non ha bisogno di negative prompt (o non lo usa nei workflow standard)
+    negative_prompt = ""
+
+    return prompt, negative_prompt
 
 
 def _load_workflow() -> dict:
@@ -160,28 +152,26 @@ def _patch_workflow_prompts(
     workflow: dict, positive_prompt: str, negative_prompt: str, seed: int
 ) -> dict:
     """
-    Sostituisce prompt e seed nel workflow (formato API export).
-    Cerca nodi CLIPTextEncode: il primo è positive, il secondo negative.
-    Se i nodi hanno _meta.title con 'positive'/'negative' li usa come hint.
-    Il seed viene patchato in KSampler.inputs.seed.
+    Sostituisce prompt e seed nel workflow (formato API export) per Flux.
     """
     import copy
 
     workflow = copy.deepcopy(workflow)
 
-    # ── Trova nodi CLIPTextEncode ─────────────────────
+    # ── Trova nodi CLIPTextEncode o simili ─────────────────────
     text_nodes = []
     for node_id, node in workflow.items():
         if not isinstance(node, dict):
             continue
-        if node.get("class_type") == "CLIPTextEncode":
+        class_type = node.get("class_type", "")
+        # FLUX può usare CLIPTextEncode, CLIPTextEncodeFlux, ecc.
+        if "CLIPTextEncode" in class_type:
             title = node.get("_meta", {}).get("title", "")
             text_nodes.append((node_id, node, title))
 
     if not text_nodes:
-        raise RuntimeError("Nessun nodo CLIPTextEncode nel workflow")
+        raise RuntimeError("Nessun nodo di testo (es. CLIPTextEncode) nel workflow")
 
-    # Assegna positive/negative per titolo o per ordine
     pos_id, pos_node = None, None
     neg_id, neg_node = None, None
     for nid, node, title in text_nodes:
@@ -190,25 +180,48 @@ def _patch_workflow_prompts(
             pos_id, pos_node = nid, node
         elif "negative" in t and neg_node is None:
             neg_id, neg_node = nid, node
+
     if pos_node is None:
         pos_id, pos_node = text_nodes[0][0], text_nodes[0][1]
         if len(text_nodes) > 1:
             neg_id, neg_node = text_nodes[1][0], text_nodes[1][1]
 
-    pos_node["inputs"]["text"] = positive_prompt
-    print(f"   ✓ Positive prompt → nodo {pos_id}")
-    if neg_node:
-        neg_node["inputs"]["text"] = negative_prompt
+    if pos_node:
+        inputs = pos_node.get("inputs", {})
+        if "text" in inputs:
+            inputs["text"] = positive_prompt
+        # per nodi flux specifici che hanno clip_l e t5xxl
+        if "clip_l" in inputs and isinstance(inputs["clip_l"], str):
+            inputs["clip_l"] = positive_prompt
+        if "t5xxl" in inputs and isinstance(inputs["t5xxl"], str):
+            inputs["t5xxl"] = positive_prompt
+
+        print(f"   ✓ Positive prompt → nodo {pos_id}")
+
+    if neg_node and negative_prompt:
+        inputs = neg_node.get("inputs", {})
+        if "text" in inputs:
+            inputs["text"] = negative_prompt
         print(f"   ✓ Negative prompt → nodo {neg_id}")
 
     # ── Patch Seed ────────────────────────────────────
+    seed_patched = False
     for node_id, node in workflow.items():
         if not isinstance(node, dict):
             continue
-        if "seed" in node.get("inputs", {}):
-            node["inputs"]["seed"] = seed
-            print(f"   ✓ Seed={seed} → nodo {node_id}")
-            break
+
+        inputs = node.get("inputs", {})
+        # Flux usa spesso RandomNoise o KSampler
+        for seed_key in ["seed", "noise_seed"]:
+            if seed_key in inputs:
+                inputs[seed_key] = seed
+                print(f"   ✓ Seed={seed} ({seed_key}) → nodo {node_id}")
+                seed_patched = True
+
+    if not seed_patched:
+        print(
+            "   ⚠️ Attenzione: Nessun nodo con 'seed' o 'noise_seed' trovato nel workflow!"
+        )
 
     return workflow
 
@@ -217,8 +230,7 @@ async def generate_and_save_image(
     image_id: str, prompt: str, negative_prompt: str, output_dir: str = UPLOADS_DIR
 ) -> str:
     """
-    Genera un'immagine tramite ComfyUI.
-    Carica workflow_epicrealism.json, sostituisce prompt e seed, invia a ComfyUI.
+    Genera un'immagine tramite ComfyUI con il workflow Flux.
     """
     os.makedirs(output_dir, exist_ok=True)
 
@@ -248,7 +260,6 @@ async def generate_and_save_image(
 
             if prompt_id in history:
                 outputs = history[prompt_id].get("outputs", {})
-                # Il SaveImage è l'ultimo nodo; cerchiamo tra tutti gli output
                 for node_output in outputs.values():
                     if "images" in node_output:
                         image_info = node_output["images"][0]
@@ -413,12 +424,9 @@ async def seed_fixtures(
         count = 0
         skipped = 0
         for combo in batch:
-            # Assicuriamoci che il valore bf rispetti il check constraint DB (2.0 - 60.0)
             combo["bf"] = max(2.0, min(60.0, combo["bf"]))
 
-            # Controllo esistenza
             if not overwrite:
-                # Cerchiamo se esiste già una combinazione identica
                 existing_query = (
                     select(DBImage)
                     .join(DBBfEstimate)
@@ -443,7 +451,6 @@ async def seed_fixtures(
             img_id = uuid4()
             start_time_img = time.perf_counter()
 
-            # Generazione immagine
             if not skip_ai:
                 pos_prompt, neg_prompt = build_prompt(
                     combo["gender"],
@@ -455,12 +462,10 @@ async def seed_fixtures(
                     str(img_id),
                 )
                 print(
-                    f"🎨 [{count + 1 + skipped}/{len(batch) + skipped}] Rendering AI per: {combo['gender'].name}, {combo['bf']}% BF..."
+                    f"🎨 [{count + 1 + skipped}/{len(batch) + skipped}] Rendering AI (Z-Image) per: {combo['gender'].name}, {combo['bf']}% BF..."
                 )
-                print(f"   📝 Positive: {pos_prompt}")
-                print(f"   📝 Negative: {neg_prompt}")
+                print(f"   📝 Prompt: {pos_prompt}")
                 try:
-                    # Ora usiamo direttamente l'async
                     storage_path = await generate_and_save_image(
                         str(img_id), pos_prompt, neg_prompt
                     )
@@ -476,7 +481,6 @@ async def seed_fixtures(
                     f"⏩ [{count + 1 + skipped}/{len(batch) + skipped}] Placeholder per: {combo['bf']}% BF"
                 )
 
-            # Inserimento DB
             img = DBImage(
                 id=img_id,
                 user_id=seeder.id,
@@ -486,6 +490,7 @@ async def seed_fixtures(
                 muscle_tier=combo["tier"],
                 height=combo["h"],
                 weight=combo["w"],
+                is_ai_generated=True,
             )
             estimate = DBBfEstimate(
                 id=uuid4(),
@@ -499,12 +504,10 @@ async def seed_fixtures(
             session.add(estimate)
             count += 1
 
-            # Commit intermedio ogni 5 immagini per sicurezza
             if count % 5 == 0:
                 await session.commit()
                 print(f"💾 Salvataggio parziale completato ({count} immagini).")
 
-        # Commit finale
         await session.commit()
 
         total_duration = time.perf_counter() - start_time_total
@@ -514,11 +517,13 @@ async def seed_fixtures(
         print(f"⏱️  Tempo totale: {total_duration:.2f}s")
         if generation_times:
             avg_time = sum(generation_times) / len(generation_times)
-            print(f"📊 Media generazione AI: {avg_time:.2f}s per immagine")
+            print(f"📊 Media generazione AI (Z-Image): {avg_time:.2f}s per immagine")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Seeder parametrico per PhysiqueDB")
+    parser = argparse.ArgumentParser(
+        description="Seeder parametrico per PhysiqueDB (Z-Image Turbo FP8)"
+    )
     parser.add_argument(
         "--limit", type=int, help="Numero massimo di immagini", default=None
     )
@@ -533,7 +538,6 @@ if __name__ == "__main__":
         help="Genera 5 combinazioni fisse agli antipodi per testing",
     )
 
-    # Argomenti per combo specifica
     parser.add_argument("--age", type=int, help="Età per combo specifica")
     parser.add_argument(
         "--bf", type=float, help="Percentuale di Body Fat per combo specifica"
@@ -550,7 +554,6 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    # Prepariamo la combo specifica se almeno un campo è fornito
     specific_args = [
         args.bf,
         args.height,
@@ -561,7 +564,6 @@ if __name__ == "__main__":
     ]
     specific = None
     if any(arg is not None for arg in specific_args):
-        # Imposta default logici per i campi non forniti per completare la combo
         specific = {
             "age": args.age if args.age is not None else 25,
             "bf": args.bf if args.bf is not None else 15.0,
