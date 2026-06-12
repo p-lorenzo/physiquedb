@@ -20,8 +20,6 @@ def sync_database(local_url: str, staging_url: str):
     dump_cmd = [
         "docker", "compose", "-f", "../docker-compose.yml", "exec", "-T", "db",
         "pg_dump", 
-        "--clean", 
-        "--if-exists", 
         "--no-owner", 
         "--no-privileges", 
         "-d", local_url
@@ -31,6 +29,15 @@ def sync_database(local_url: str, staging_url: str):
     with open(dump_file, "w") as f_out:
         subprocess.run(dump_cmd, stdout=f_out, check=True)
     
+    print("   -> Pulizia preventiva dello schema di staging...")
+    clean_cmd = [
+        "docker", "compose", "-f", "../docker-compose.yml", "exec", "-T", "db",
+        "psql", 
+        "-d", staging_url, 
+        "-c", "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+    ]
+    subprocess.run(clean_cmd, check=True)
+
     # 2. Restore sul database di staging (sempre usando psql dentro al container Docker)
     print("   -> 2/2 Ripristino del dump sul database di staging (Neon)...")
     restore_cmd = [
