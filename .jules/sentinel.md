@@ -1,0 +1,4 @@
+## 2024-06-14 - Broken Access Control in Admin Endpoints
+**Vulnerability:** The `/api/admin` endpoints lacked proper authorization checks. The dependency `get_admin_user` in `backend/app/routers/admin.py` blindly returned any authenticated user as an admin without verifying their privileges.
+**Learning:** Development placeholders (like "allow all logged in users for now") can easily slip into staging or production if not properly tracked. Security controls should never be left as "TODOs" in routing logic.
+**Prevention:** Implement strict authorization checks using environment-driven admin lists (e.g., `ADMIN_EMAILS`) or role-based access control (RBAC) in the database from the start. Add specific automated tests that attempt to access admin endpoints with standard user credentials to ensure they are blocked.
