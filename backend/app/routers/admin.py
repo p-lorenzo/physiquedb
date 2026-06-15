@@ -13,7 +13,9 @@ import sys
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 async def get_admin_user(current_user: Annotated[DBUser, Depends(get_current_user)]):
-    # Basic check, allow all logged in users for now
+    admin_emails = [e.strip() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()]
+    if current_user.email not in admin_emails:
+        raise HTTPException(status_code=403, detail="ERR_UNAUTHORIZED_ADMIN")
     return current_user
 
 class AdminImage(BaseModel):

@@ -1,0 +1,4 @@
+## 2025-02-15 - [Broken Access Control in Admin API]
+**Vulnerability:** The `/api/admin/*` endpoints were accessible to any authenticated user because the `get_admin_user` dependency only checked if a user was logged in, essentially allowing anyone to query and regenerate AI images.
+**Learning:** Hardcoded placeholders like `allow all logged in users for now` often persist into production environments. Dependencies meant to check authorization must implement actual role or whitelist checks immediately upon creation to prevent broken access control (IDOR/privilege escalation).
+**Prevention:** Avoid relying on comments for future security implementations. If an endpoint is meant for admins, immediately implement a restriction mechanism (e.g., an `ADMIN_EMAILS` whitelist environment variable if an `is_admin` database column does not yet exist).
