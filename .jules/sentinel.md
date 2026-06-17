@@ -1,0 +1,4 @@
+## 2026-06-17 - [CRITICAL] Admin endpoints accessible to all logged-in users
+**Vulnerability:** The admin endpoints in `backend/app/routers/admin.py` were using a basic check that allowed any authenticated user to access them (`get_admin_user` dependency simply returned `current_user`). This allowed any user to regenerate AI images, which could lead to DoS or unauthorized modifications.
+**Learning:** The user model lacks a role or `is_admin` column. Environment variables should be used properly to limit admin access when a database column isn't present, as required by app architecture.
+**Prevention:** Always verify authorization, not just authentication, for privileged endpoints. Use environment variables like `ADMIN_EMAILS` or role-based access control (RBAC).
