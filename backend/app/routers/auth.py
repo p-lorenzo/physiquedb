@@ -49,6 +49,7 @@ class UserResponse(BaseModel):
     id: UUID
     email: str
     is_active: bool
+    is_admin: bool
 
     model_config: ClassVar[ConfigDict] = {"from_attributes": True}
 

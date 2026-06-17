@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { LogOut, LogIn, Activity, Menu, X } from "lucide-react";
+import { LogOut, LogIn, Activity, Menu, X, Shield } from "lucide-react";
 import { useAuthStore } from "@/lib/authStore";
 import { LanguageSelector } from "./LanguageSelector";
 import { useTranslation } from "react-i18next";
@@ -55,6 +55,15 @@ export default function Navbar() {
               <Activity className="w-4 h-4" />
               {t("ui.nav.gallery")}
             </Link>
+            {user?.is_admin && (
+              <Link
+                to="/admin"
+                className="text-sm font-medium text-amber-400 hover:text-amber-300 transition-colors flex items-center gap-1.5"
+              >
+                <Shield className="w-4 h-4" />
+                Admin
+              </Link>
+            )}
           </div>
         </div>
 
@@ -131,6 +140,17 @@ export default function Navbar() {
               <Activity className="w-5 h-5" />
               {t("ui.nav.gallery")}
             </Link>
+            
+            {user?.is_admin && (
+              <Link
+                to="/admin"
+                onClick={closeMenu}
+                className="text-base font-medium text-amber-400 hover:text-amber-300 transition-colors flex items-center gap-2"
+              >
+                <Shield className="w-5 h-5" />
+                Admin Dashboard
+              </Link>
+            )}
 
             <div className="h-px w-full bg-neutral-800 my-1" />
 

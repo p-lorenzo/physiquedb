@@ -44,6 +44,13 @@ class DBUser(Base):
         "DBBfEstimate", back_populates="user", cascade="all, delete"
     )
 
+    @property
+    def is_admin(self) -> bool:
+        import os
+        admin_emails_str = os.environ.get("ADMIN_EMAILS", "")
+        admin_emails = [email.strip() for email in admin_emails_str.split(",") if email.strip()]
+        return self.email in admin_emails
+
 
 class DBImage(Base):
     """ORM representation of a physique Image."""
