@@ -13,7 +13,10 @@ import sys
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 async def get_admin_user(current_user: Annotated[DBUser, Depends(get_current_user)]):
-    # Basic check, allow all logged in users for now
+    admin_emails_str = os.getenv("ADMIN_EMAILS", "")
+    admin_emails = [email.strip() for email in admin_emails_str.split(",") if email.strip()]
+    if current_user.email not in admin_emails:
+        raise HTTPException(status_code=403, detail="Admin privileges required")
     return current_user
 
 class AdminImage(BaseModel):
@@ -48,14 +51,18 @@ async def list_ai_images(
     for img, est in rows:
         # Use storage adapter to get full URL if needed, but storage_key might already be full for AI.
         url = await storage.get_image_url(img.storage_key)
+        
+        gender_str = img.gender.value if hasattr(img.gender, "value") else str(img.gender)
+        tier_str = img.muscle_tier.value if hasattr(img.muscle_tier, "value") else str(img.muscle_tier)
+        
         out.append(AdminImage(
             image_id=str(img.id),
             storage_key=url,
             age=img.age,
-            gender=img.gender.name.lower(),
+            gender=gender_str.lower(),
             height=img.height,
             weight=img.weight,
-            muscle_tier=img.muscle_tier.name.lower(),
+            muscle_tier=tier_str.lower(),
             bf_value=est.bf_value
         ))
     return out
@@ -100,8 +107,8 @@ async def regenerate_ai_image(
     bf = est.bf_value
     h = img.height
     w = img.weight
-    gender = img.gender.name.lower()
-    tier = img.muscle_tier.name.lower()
+    gender = (img.gender.value if hasattr(img.gender, "value") else str(img.gender)).lower()
+    tier = (img.muscle_tier.value if hasattr(img.muscle_tier, "value") else str(img.muscle_tier)).lower()
 
     # Cascade deletes estimate
     await db.delete(img)
