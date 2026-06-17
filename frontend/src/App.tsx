@@ -11,8 +11,10 @@ import ImageDetailPage from "./pages/ImageDetailPage";
 import UploadPage from "./pages/UploadPage";
 import LandingPage from "./pages/LandingPage";
 import AdminDashboardPage from "./pages/AdminDashboardPage";
+import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Navbar from "./components/Navbar";
+import Footer from "./components/Footer";
 import { useAuthStore } from "./lib/authStore";
 
 function App() {
@@ -37,6 +39,7 @@ function App() {
       <main className="flex-1 flex flex-col">
         <Routes>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/privacy" element={<PrivacyPolicyPage />} />
           <Route path="/quiz" element={<OnboardingPage />} />
           <Route path="/quiz/session" element={<QuizPage />} />
           <Route path="/upload" element={<UploadPage />} />
@@ -77,6 +80,7 @@ function App() {
           />
         </Routes>
       </main>
+      <Footer />
     </div>
   );
 }
