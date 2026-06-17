@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.database import get_db_session
 from app.adapters.db_models import DBBfEstimate, DBImage, DBPendingImage, DBUser
-from app.adapters.email import ConsoleEmailAdapter
+from app.adapters.email import ResendEmailAdapter
 from app.adapters.storage import get_storage_adapter
 from app.adapters.vision import CloudflareVisionAdapter, OllamaVisionAdapter
 from app.domain.models import EstimateSource, Gender, MuscleTier
@@ -44,7 +44,7 @@ def get_vision_adapter() -> ImageAnalysisPort:
 
 
 def get_email_adapter_dep():
-    return ConsoleEmailAdapter()
+    return ResendEmailAdapter()
 
 
 # ── Request / Response schemas ──────────────────────────
@@ -136,7 +136,7 @@ async def complete_upload(
     payload: UploadCompleteRequest,
     db: Annotated[AsyncSession, Depends(get_db_session)],
     storage: Annotated[ImageStoragePort, Depends(get_storage_adapter)],
-    email_service: Annotated[ConsoleEmailAdapter, Depends(get_email_adapter_dep)],
+    email_service: Annotated[ResendEmailAdapter, Depends(get_email_adapter_dep)],
     current_user: Annotated[DBUser | None, Depends(get_optional_current_user)],
 ):
     """
