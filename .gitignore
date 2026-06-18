@@ -37,3 +37,20 @@ backend/uploads/
 Thumbs.db
 
 .gemini
+
+# ── AI & Editor Tooling ────────────────────────────────
+.commandcode/
+.zed/
+
+# ── Test / Build Artifacts ─────────────────────────────
+.pytest_cache/
+*.log
+
+# ── Temp / Debug Files ─────────────────────────────────
+test_api.py
+test_db.py
+backend/test_onboard.py
+backend/scripts/test_json.py
+frontend/add_common_translations.py
+frontend/update_select.py
+frontend/update_translations.py
