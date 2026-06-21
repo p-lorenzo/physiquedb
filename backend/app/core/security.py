@@ -14,9 +14,14 @@ from passlib.context import CryptContext
 
 # ── Configuration ───────────────────────────────────────
 # In production, these MUST be loaded securely via environment variables
-SECRET_KEY = os.getenv(
-    "JWT_SECRET_KEY", "super_secret_physiquedb_development_key_change_me"
-)
+SECRET_KEY = os.getenv("JWT_SECRET_KEY")
+
+if not SECRET_KEY:
+    # If not set, require explicit 'local' environment to use fallback
+    if os.getenv("ENVIRONMENT") != "local" and os.getenv("ENVIRONMENT") != "test":
+        raise ValueError("JWT_SECRET_KEY environment variable MUST be set in production/staging environments")
+    SECRET_KEY = "super_secret_physiquedb_development_key_change_me"
+
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 days for a seamless UX in the MVP
 
