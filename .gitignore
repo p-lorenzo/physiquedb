@@ -41,6 +41,11 @@ Thumbs.db
 # ── AI & Editor Tooling ────────────────────────────────
 .commandcode/
 .zed/
+.agents/
+
+# ── Spec Kit local infrastructure ──────────────────────
+.specify/*
+!.specify/feature.json
 
 # ── Test / Build Artifacts ─────────────────────────────
 .pytest_cache/
