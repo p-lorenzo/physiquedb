@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Shield, TriangleAlert } from "lucide-react";
+import { Coffee, Shield, TriangleAlert } from "lucide-react";
 
 export default function Footer() {
   return (
@@ -33,6 +33,18 @@ export default function Footer() {
                 <span className="sr-only">LinkedIn</span>
               </a>
             </div>
+            <a
+              href="https://ko-fi.com/lorenzopesce"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex w-fit items-center gap-2 rounded-lg border border-pink-400/30 bg-gradient-to-r from-pink-500/15 via-amber-400/15 to-cyan-400/15 px-4 py-2 text-sm font-semibold text-neutral-100 shadow-sm shadow-pink-500/10 transition-all hover:-translate-y-0.5 hover:border-pink-300/60 hover:text-white hover:shadow-pink-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-300"
+              aria-label="Supporta Lorenzo Pesce su Ko-fi"
+            >
+              <span aria-hidden="true">☕</span>
+              <Coffee className="h-4 w-4 text-amber-300" />
+              <span>Buy me a coffee</span>
+              <span aria-hidden="true">💖</span>
+            </a>
           </div>
 
           {/* Links */}
