@@ -5,6 +5,7 @@
     "ERR_INVALID_CREDENTIALS": "Invalid credentials.",
     "ERR_ACCOUNT_INACTIVE": "Account not yet activated. Please check your email.",
     "ERR_INVALID_VERIFICATION_TOKEN": "Invalid or expired verification token.",
+    "ERR_INVALID_PASSWORD_RESET_TOKEN": "Invalid or expired password reset link.",
     "ERR_IMAGE_NOT_FOUND": "Image not found.",
     "ERR_VOTE_NOT_FOUND": "Vote not found or not authorized.",
     "ERR_VOTE_OWN_IMAGE": "You cannot vote for your own image.",
@@ -140,7 +141,13 @@
       "emailPlaceholder": "example@email.com",
       "password": "Password",
       "passwordPlaceholder": "Your password",
-      "submit": "Log In"
+      "submit": "Log In",
+      "forgotPassword": "Forgot password?",
+      "forgotTitle": "Recover your password",
+      "forgotSubtitle": "Enter your email and we will send reset instructions if an account exists.",
+      "forgotSubmit": "Send recovery link",
+      "forgotSuccess": "If an account exists for this email, recovery instructions have been sent.",
+      "backToLogin": "Back to login"
     },
     "onboarding": {
       "errorNoImage": "Please upload a photo of yourself.",
@@ -241,6 +248,22 @@
       "password": "Password",
       "confirmPassword": "Confirm Password",
       "activateAccount": "Activate Account"
+    },
+    "resetPassword": {
+      "title": "Reset your password",
+      "subtitle": "Choose a new password for your PhysiqueDB account.",
+      "invalidToken": "Missing or invalid reset link. Request a new password recovery email.",
+      "requestNewLink": "Request a new link",
+      "password": "New password",
+      "confirmPassword": "Confirm new password",
+      "submit": "Reset Password",
+      "pwdMismatch": "Passwords do not match.",
+      "pwdLength": "Password must be at least 8 characters.",
+      "resetError": "Unable to reset your password. The link may be expired or already used.",
+      "resetUnknown": "Unknown error during password reset.",
+      "success": "Password Updated",
+      "successDesc": "Your account is active and you can now log in with your new password.",
+      "goToLogin": "Go to Login"
     },
     "admin": {
       "title": "AI Images Admin Dashboard",

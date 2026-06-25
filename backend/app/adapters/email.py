@@ -74,6 +74,30 @@ class ConsoleEmailAdapter(EmailPort):
         logger.info(msg)
         print(msg)
 
+    @override
+    async def send_password_reset_email(
+        self, recipient_email: str, reset_token: str
+    ) -> None:
+        """
+        Logs the password reset link to the console.
+        """
+        reset_url = f"http://localhost:5173/reset-password?token={reset_token}"
+
+        msg = f"""
+        ---------------------------------------------------------
+        [EMAIL SIMULATION]
+        To: {recipient_email}
+        Subject: EMAIL_PASSWORD_RESET_SUBJECT
+        Body:
+        EMAIL_PASSWORD_RESET_BODY_PART1
+        EMAIL_PASSWORD_RESET_BODY_PART2
+
+        {reset_url}
+        ---------------------------------------------------------
+        """
+        logger.info(msg)
+        print(msg)
+
 
 class ResendEmailAdapter(EmailPort):
     """
@@ -131,3 +155,25 @@ class ResendEmailAdapter(EmailPort):
             await asyncio.to_thread(_send)
         except Exception as e:
             logger.error(f"Failed to send claim quiz email to {recipient_email}: {e}")
+
+    @override
+    async def send_password_reset_email(
+        self, recipient_email: str, reset_token: str
+    ) -> None:
+        reset_url = f"{self.frontend_url}/reset-password?token={reset_token}"
+
+        def _send() -> None:
+            r = resend.Emails.send(
+                {
+                    "from": self.from_email,
+                    "to": recipient_email,
+                    "subject": "Reset your password - PhysiqueDB",
+                    "html": f"<p>You requested a password reset for PhysiqueDB.</p><p><a href='{reset_url}'>Reset Password</a></p><p>If you did not request this, you can ignore this email.</p>",
+                }
+            )
+            logger.info(f"Resend password reset email sent: {r}")
+
+        try:
+            await asyncio.to_thread(_send)
+        except Exception as e:
+            logger.error(f"Failed to send password reset email to {recipient_email}: {e}")

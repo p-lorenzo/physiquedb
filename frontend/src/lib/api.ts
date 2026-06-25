@@ -35,6 +35,16 @@ api.interceptors.request.use(
 
 export default api;
 
+export const requestPasswordReset = async (email: string) => {
+  const response = await api.post("/api/auth/forgot-password", { email });
+  return response.data;
+};
+
+export const resetPassword = async (token: string, password: string) => {
+  const response = await api.post("/api/auth/reset-password", { token, password });
+  return response.data;
+};
+
 /**
  * Helper to construct full API URLs (legacy/fallback)
  */
@@ -42,4 +52,3 @@ export const getApiUrl = (endpoint: string): string => {
   const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
   return `${API_BASE_URL}${cleanEndpoint}`;
 };
-

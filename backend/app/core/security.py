@@ -7,6 +7,7 @@ Provides password hashing (bcrypt) and JWT signing/verification.
 from __future__ import annotations
 
 import os
+import secrets
 from datetime import datetime, timedelta, timezone
 
 from jose import JWTError, jwt
@@ -24,6 +25,7 @@ if not SECRET_KEY:
 
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 days for a seamless UX in the MVP
+PASSWORD_RESET_TOKEN_EXPIRE_MINUTES = 60
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
@@ -39,6 +41,18 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 def get_password_hash(password: str) -> str:
     """Generate a secure bcrypt hash of a plain-text password."""
     return pwd_context.hash(password)
+
+
+def create_password_reset_token() -> str:
+    """Generate an opaque token suitable for password recovery links."""
+    return secrets.token_urlsafe(32)
+
+
+def get_password_reset_expiry() -> datetime:
+    """Return the expiration timestamp for a new password recovery token."""
+    return datetime.now(timezone.utc) + timedelta(
+        minutes=PASSWORD_RESET_TOKEN_EXPIRE_MINUTES
+    )
 
 
 # ── JWT Utility Functions ───────────────────────────────

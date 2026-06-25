@@ -5,6 +5,7 @@
     "ERR_INVALID_CREDENTIALS": "Credenziali non valide.",
     "ERR_ACCOUNT_INACTIVE": "Account non ancora attivato. Controlla la tua email.",
     "ERR_INVALID_VERIFICATION_TOKEN": "Token di verifica non valido o scaduto.",
+    "ERR_INVALID_PASSWORD_RESET_TOKEN": "Link di reset password non valido o scaduto.",
     "ERR_IMAGE_NOT_FOUND": "Immagine non trovata.",
     "ERR_VOTE_NOT_FOUND": "Voto non trovato o non autorizzato.",
     "ERR_VOTE_OWN_IMAGE": "Non puoi votare per la tua stessa immagine.",
@@ -140,7 +141,13 @@
       "emailPlaceholder": "esempio@email.com",
       "password": "Password",
       "passwordPlaceholder": "La tua password",
-      "submit": "Accedi"
+      "submit": "Accedi",
+      "forgotPassword": "Password dimenticata?",
+      "forgotTitle": "Recupera la password",
+      "forgotSubtitle": "Inserisci la tua email e invieremo le istruzioni se esiste un account.",
+      "forgotSubmit": "Invia link di recupero",
+      "forgotSuccess": "Se esiste un account per questa email, le istruzioni di recupero sono state inviate.",
+      "backToLogin": "Torna al login"
     },
     "onboarding": {
       "errorNoImage": "Per favore carica una tua foto.",
@@ -241,6 +248,22 @@
       "password": "Password",
       "confirmPassword": "Conferma Password",
       "activateAccount": "Attiva Account"
+    },
+    "resetPassword": {
+      "title": "Reimposta la password",
+      "subtitle": "Scegli una nuova password per il tuo account PhysiqueDB.",
+      "invalidToken": "Link di recupero mancante o non valido. Richiedi una nuova email di recupero.",
+      "requestNewLink": "Richiedi un nuovo link",
+      "password": "Nuova password",
+      "confirmPassword": "Conferma nuova password",
+      "submit": "Reimposta Password",
+      "pwdMismatch": "Le password non coincidono.",
+      "pwdLength": "La password deve essere di almeno 8 caratteri.",
+      "resetError": "Impossibile reimpostare la password. Il link potrebbe essere scaduto o gia usato.",
+      "resetUnknown": "Errore sconosciuto durante il reset della password.",
+      "success": "Password Aggiornata",
+      "successDesc": "Il tuo account e attivo e ora puoi accedere con la nuova password.",
+      "goToLogin": "Vai al Login"
     },
     "admin": {
       "title": "Dashboard Admin Immagini AI",

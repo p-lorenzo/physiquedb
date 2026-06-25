@@ -6,7 +6,7 @@ Handles user registration, login, and authenticated route dependencies.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Annotated, ClassVar
 from uuid import UUID
 
@@ -18,19 +18,27 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.database import get_db_session
 from app.adapters.db_models import DBBfEstimate, DBImage, DBPendingImage, DBUser
+from app.adapters.email import ResendEmailAdapter
 from app.adapters.storage import get_storage_adapter
 from app.core.security import (
     create_access_token,
+    create_password_reset_token,
     decode_access_token,
     get_password_hash,
+    get_password_reset_expiry,
     verify_password,
 )
 from app.domain.models import EstimateSource
-from app.domain.ports import ImageStoragePort
+from app.domain.ports import EmailPort, ImageStoragePort
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/auth/login")
+
+PASSWORD_RESET_EMAIL_SENT_IF_ACCOUNT_EXISTS = (
+    "PASSWORD_RESET_EMAIL_SENT_IF_ACCOUNT_EXISTS"
+)
+ERR_INVALID_PASSWORD_RESET_TOKEN = "ERR_INVALID_PASSWORD_RESET_TOKEN"
 
 
 # ── Schemas ─────────────────────────────────────────────
@@ -61,6 +69,25 @@ class UserActivateRequest(BaseModel):
     password: str = Field(..., min_length=8, description="Password (min 8 chars)")
 
 
+class ForgotPasswordRequest(BaseModel):
+    """Payload to request a password recovery link."""
+
+    email: EmailStr
+
+
+class ForgotPasswordResponse(BaseModel):
+    """Neutral response returned for password recovery requests."""
+
+    detail: str
+
+
+class ResetPasswordRequest(BaseModel):
+    """Payload to reset a password via recovery token."""
+
+    token: str = Field(..., min_length=16)
+    password: str = Field(..., min_length=8, description="Password (min 8 chars)")
+
+
 class TokenResponse(BaseModel):
     """Response returned upon successful authentication."""
 
@@ -87,6 +114,11 @@ class UserHistoryResponse(BaseModel):
 
 
 # ── Dependencies ────────────────────────────────────────
+
+
+def get_email_adapter_dep() -> EmailPort:
+    """Return the configured email adapter."""
+    return ResendEmailAdapter()
 
 
 async def get_current_user(
@@ -223,6 +255,72 @@ async def login(
         "token_type": "bearer",
         "user": db_user,
     }
+
+
+@router.post("/forgot-password", response_model=ForgotPasswordResponse)
+async def forgot_password(
+    payload: ForgotPasswordRequest,
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    email_service: Annotated[EmailPort, Depends(get_email_adapter_dep)],
+) -> dict[str, str]:
+    """
+    Request a password reset link without revealing whether the account exists.
+    """
+    neutral_response = {"detail": PASSWORD_RESET_EMAIL_SENT_IF_ACCOUNT_EXISTS}
+    result = await db.execute(select(DBUser).where(DBUser.email == str(payload.email)))
+    db_user = result.scalar_one_or_none()
+
+    if db_user is None:
+        return neutral_response
+
+    reset_token = create_password_reset_token()
+    db_user.password_reset_token = reset_token
+    db_user.password_reset_expires_at = get_password_reset_expiry()
+    db_user.password_reset_requested_at = datetime.now(timezone.utc)
+    await db.flush()
+
+    await email_service.send_password_reset_email(db_user.email, reset_token)
+    return neutral_response
+
+
+@router.post("/reset-password", response_model=UserResponse)
+async def reset_password(
+    payload: ResetPasswordRequest,
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> DBUser:
+    """
+    Reset a user's password and reactivate the account using a valid reset token.
+    """
+    result = await db.execute(
+        select(DBUser).where(DBUser.password_reset_token == payload.token)
+    )
+    db_user = result.scalar_one_or_none()
+
+    if not db_user or not db_user.password_reset_expires_at:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=ERR_INVALID_PASSWORD_RESET_TOKEN,
+        )
+
+    expires_at = db_user.password_reset_expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+
+    if expires_at <= datetime.now(timezone.utc):
+        db_user.password_reset_token = None
+        db_user.password_reset_expires_at = None
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=ERR_INVALID_PASSWORD_RESET_TOKEN,
+        )
+
+    db_user.hashed_password = get_password_hash(payload.password)
+    db_user.is_active = True
+    db_user.password_reset_token = None
+    db_user.password_reset_expires_at = None
+
+    await db.flush()
+    return db_user
 
 
 @router.post("/activate", response_model=UserResponse)

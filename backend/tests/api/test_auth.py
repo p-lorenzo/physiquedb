@@ -1,7 +1,38 @@
+from datetime import datetime, timedelta
+
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.main import app
+from app.adapters.db_models import DBUser
+from app.core.security import verify_password
+from app.routers.auth import get_email_adapter_dep
+
+
+class DummyEmailAdapter:
+    async def send_verification_email(
+        self, recipient_email: str, verification_token: str
+    ) -> None:
+        return None
+
+    async def send_claim_quiz_email(
+        self, recipient_email: str, claim_token: str
+    ) -> None:
+        return None
+
+    async def send_password_reset_email(
+        self, recipient_email: str, reset_token: str
+    ) -> None:
+        return None
+
+
+@pytest.fixture(autouse=True)
+def override_email_adapter():
+    app.dependency_overrides[get_email_adapter_dep] = lambda: DummyEmailAdapter()
+    yield
+    app.dependency_overrides.pop(get_email_adapter_dep, None)
 
 @pytest.mark.asyncio
 async def test_register_success(async_client: AsyncClient):
@@ -113,6 +144,225 @@ async def test_auth_me_protected_route(async_client: AsyncClient, db_session: As
 
 
 @pytest.mark.asyncio
+async def test_forgot_password_neutral_response_existing_and_missing_email(
+    async_client: AsyncClient,
+):
+    """Verifica che il recupero password non riveli se l'account esiste."""
+    await async_client.post(
+        "/api/auth/register",
+        json={"email": "reset-neutral@example.com", "password": "securepassword123"},
+    )
+
+    existing_response = await async_client.post(
+        "/api/auth/forgot-password",
+        json={"email": "reset-neutral@example.com"},
+    )
+    missing_response = await async_client.post(
+        "/api/auth/forgot-password",
+        json={"email": "missing-reset@example.com"},
+    )
+
+    assert existing_response.status_code == 200
+    assert missing_response.status_code == 200
+    assert existing_response.json() == missing_response.json()
+    assert existing_response.json()["detail"] == "PASSWORD_RESET_EMAIL_SENT_IF_ACCOUNT_EXISTS"
+
+
+@pytest.mark.asyncio
+async def test_forgot_password_email_validation_failure(async_client: AsyncClient):
+    """Verifica che email non valide vengano rifiutate."""
+    response = await async_client.post(
+        "/api/auth/forgot-password",
+        json={"email": "not-an-email"},
+    )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_forgot_password_stores_reset_token_for_existing_account(
+    async_client: AsyncClient,
+    db_session: AsyncSession,
+):
+    """Verifica che un account esistente riceva token e timestamp reset."""
+    email = "reset-token@example.com"
+    await async_client.post(
+        "/api/auth/register",
+        json={"email": email, "password": "securepassword123"},
+    )
+
+    response = await async_client.post(
+        "/api/auth/forgot-password",
+        json={"email": email},
+    )
+
+    assert response.status_code == 200
+    result = await db_session.execute(select(DBUser).where(DBUser.email == email))
+    user = result.scalar_one()
+    assert user.password_reset_token
+    assert len(user.password_reset_token) >= 16
+    assert user.password_reset_expires_at is not None
+    assert user.password_reset_requested_at is not None
+
+
+@pytest.mark.asyncio
+async def test_forgot_password_second_request_supersedes_previous_token(
+    async_client: AsyncClient,
+    db_session: AsyncSession,
+):
+    """Verifica che il link piu recente renda obsoleto il precedente."""
+    email = "reset-newest@example.com"
+    await async_client.post(
+        "/api/auth/register",
+        json={"email": email, "password": "securepassword123"},
+    )
+
+    await async_client.post("/api/auth/forgot-password", json={"email": email})
+    result = await db_session.execute(select(DBUser).where(DBUser.email == email))
+    first_token = result.scalar_one().password_reset_token
+
+    await async_client.post("/api/auth/forgot-password", json={"email": email})
+    result = await db_session.execute(select(DBUser).where(DBUser.email == email))
+    second_token = result.scalar_one().password_reset_token
+
+    assert first_token
+    assert second_token
+    assert second_token != first_token
+
+
+@pytest.mark.asyncio
+async def test_reset_password_updates_password_and_burns_token(
+    async_client: AsyncClient,
+    db_session: AsyncSession,
+):
+    """Verifica reset riuscito, cambio password e token monouso."""
+    email = "reset-success@example.com"
+    await async_client.post(
+        "/api/auth/register",
+        json={"email": email, "password": "securepassword123"},
+    )
+    await db_session.execute(text(f"UPDATE users SET is_active = true WHERE email = '{email}'"))
+    await async_client.post("/api/auth/forgot-password", json={"email": email})
+    result = await db_session.execute(select(DBUser).where(DBUser.email == email))
+    token = result.scalar_one().password_reset_token
+
+    response = await async_client.post(
+        "/api/auth/reset-password",
+        json={"token": token, "password": "newsecurepassword123"},
+    )
+
+    assert response.status_code == 200
+    result = await db_session.execute(select(DBUser).where(DBUser.email == email))
+    user = result.scalar_one()
+    assert user.password_reset_token is None
+    assert user.password_reset_expires_at is None
+    assert verify_password("newsecurepassword123", user.hashed_password)
+
+    login_response = await async_client.post(
+        "/api/auth/login",
+        data={"username": email, "password": "newsecurepassword123"},
+    )
+    assert login_response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_reset_password_reactivates_inactive_account(
+    async_client: AsyncClient,
+    db_session: AsyncSession,
+):
+    """Verifica che il reset riattivi un account inattivo."""
+    email = "reset-reactivate@example.com"
+    await async_client.post(
+        "/api/auth/register",
+        json={"email": email, "password": "securepassword123"},
+    )
+    await async_client.post("/api/auth/forgot-password", json={"email": email})
+    result = await db_session.execute(select(DBUser).where(DBUser.email == email))
+    token = result.scalar_one().password_reset_token
+
+    response = await async_client.post(
+        "/api/auth/reset-password",
+        json={"token": token, "password": "newsecurepassword123"},
+    )
+
+    assert response.status_code == 200
+    result = await db_session.execute(select(DBUser).where(DBUser.email == email))
+    assert result.scalar_one().is_active is True
+
+
+@pytest.mark.asyncio
+async def test_reset_password_rejects_invalid_reused_expired_and_superseded_tokens(
+    async_client: AsyncClient,
+    db_session: AsyncSession,
+):
+    """Verifica token invalidi, riusati, scaduti e superati."""
+    email = "reset-invalid@example.com"
+    await async_client.post(
+        "/api/auth/register",
+        json={"email": email, "password": "securepassword123"},
+    )
+    await async_client.post("/api/auth/forgot-password", json={"email": email})
+    result = await db_session.execute(select(DBUser).where(DBUser.email == email))
+    first_token = result.scalar_one().password_reset_token
+
+    invalid_response = await async_client.post(
+        "/api/auth/reset-password",
+        json={"token": "invalid-token-value", "password": "newsecurepassword123"},
+    )
+    assert invalid_response.status_code == 400
+
+    await async_client.post("/api/auth/forgot-password", json={"email": email})
+    result = await db_session.execute(select(DBUser).where(DBUser.email == email))
+    second_token = result.scalar_one().password_reset_token
+
+    superseded_response = await async_client.post(
+        "/api/auth/reset-password",
+        json={"token": first_token, "password": "newsecurepassword123"},
+    )
+    assert superseded_response.status_code == 400
+
+    expired_token = "expired-reset-token-value"
+    result = await db_session.execute(select(DBUser).where(DBUser.email == email))
+    expired_user = result.scalar_one()
+    expired_user.password_reset_token = expired_token
+    expired_user.password_reset_expires_at = datetime.utcnow() - timedelta(hours=1)
+    await db_session.flush()
+    expired_response = await async_client.post(
+        "/api/auth/reset-password",
+        json={"token": expired_token, "password": "newsecurepassword123"},
+    )
+    assert expired_response.status_code == 400
+
+    await async_client.post("/api/auth/forgot-password", json={"email": email})
+    result = await db_session.execute(select(DBUser).where(DBUser.email == email))
+    reusable_token = result.scalar_one().password_reset_token
+    success_response = await async_client.post(
+        "/api/auth/reset-password",
+        json={"token": reusable_token, "password": "newsecurepassword123"},
+    )
+    assert success_response.status_code == 200
+    reused_response = await async_client.post(
+        "/api/auth/reset-password",
+        json={"token": reusable_token, "password": "anotherpassword123"},
+    )
+    assert reused_response.status_code == 400
+    assert second_token != first_token
+
+
+@pytest.mark.asyncio
+async def test_reset_password_password_minimum_validation(
+    async_client: AsyncClient,
+):
+    """Verifica validazione lunghezza minima password reset."""
+    response = await async_client.post(
+        "/api/auth/reset-password",
+        json={"token": "valid-length-token-value", "password": "short"},
+    )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
 async def test_get_my_history(async_client: AsyncClient, db_session: AsyncSession):
     """Verifica il recupero dello storico stime dell'utente autenticato."""
     # 1. Registrazione e attivazione utente
@@ -172,4 +422,3 @@ async def test_get_my_history(async_client: AsyncClient, db_session: AsyncSessio
     assert len(data) == 1
     assert data[0]["bf_value"] == 12.5
     assert "image_url" in data[0]
-

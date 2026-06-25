@@ -1,0 +1,16 @@
+.git/
+.dockerignore
+Dockerfile*
+__pycache__/
+*.pyc
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+*.log*
+.env*
+uploads/
+.pytest_cache/
+node_modules/
+coverage/

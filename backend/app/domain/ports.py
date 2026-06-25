@@ -71,3 +71,12 @@ class EmailPort(ABC):
         Send a link to claim a pending quiz for an existing user.
         """
         ...
+
+    @abstractmethod
+    async def send_password_reset_email(
+        self, recipient_email: str, reset_token: str
+    ) -> None:
+        """
+        Send a password recovery link to a user.
+        """
+        ...

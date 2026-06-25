@@ -4,6 +4,7 @@ import OnboardingPage from "./pages/OnboardingPage";
 import QuizPage from "./pages/QuizPage";
 import ResultPage from "./pages/ResultPage";
 import VerifyPage from "./pages/VerifyPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 import LoginPage from "./pages/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
 import GalleryPage from "./pages/GalleryPage";
@@ -45,6 +46,7 @@ function App() {
           <Route path="/upload" element={<UploadPage />} />
           <Route path="/result/:imageId" element={<ResultPage />} />
           <Route path="/verify" element={<VerifyPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route
             path="/dashboard"
