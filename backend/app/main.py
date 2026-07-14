@@ -83,7 +83,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     # Permette sia il dominio principale che i sottodomini di Cloudflare Pages
-    allow_origin_regex=r"https://([a-z0-9-]+\.)?physiquedb\.pages\.dev",
+    allow_origin_regex=r"^https://([a-z0-9-]+\.)?physiquedb\.pages\.dev$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
